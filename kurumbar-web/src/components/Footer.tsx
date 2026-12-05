@@ -2,15 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import {
-  ShieldCheck,
-  PhoneCall,
-  Mail,
-  MapPin,
-  Heart,
-  Globe,
-  ExternalLink,
-} from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 
 interface FooterProps {
   lang: "ta" | "en";
@@ -67,7 +59,7 @@ export default function Footer({ lang }: FooterProps) {
             </h5>
             <ul className="space-y-2 text-xs text-white/80 font-medium">
               <li>
-                <Link href="#home" className="hover:text-[#FACC15] transition-colors">
+                <Link href="/#home" className="hover:text-[#FACC15] transition-colors">
                   முகப்பு (Home)
                 </Link>
               </li>
@@ -82,22 +74,22 @@ export default function Footer({ lang }: FooterProps) {
                 </Link>
               </li>
               <li>
-                <Link href="#register" className="hover:text-[#FACC15] transition-colors text-[#FACC15]">
+                <Link href="/#register" className="hover:text-[#FACC15] transition-colors text-[#FACC15]">
                   உறுப்பினர் சேர்க்கை (Member Registry)
                 </Link>
               </li>
               <li>
-                <Link href="#verify" className="hover:text-[#FACC15] transition-colors">
+                <Link href="/#verify" className="hover:text-[#FACC15] transition-colors">
                   அடையாள அட்டை சரிபார்ப்பு (Verify ID)
                 </Link>
               </li>
               <li>
-                <Link href="#news" className="hover:text-[#FACC15] transition-colors">
+                <Link href="/#news" className="hover:text-[#FACC15] transition-colors">
                   சமுதாய செய்திகள் (News)
                 </Link>
               </li>
               <li>
-                <Link href="#gallery" className="hover:text-[#FACC15] transition-colors">
+                <Link href="/#gallery" className="hover:text-[#FACC15] transition-colors">
                   புகைப்படங்கள் (Gallery)
                 </Link>
               </li>
@@ -111,27 +103,27 @@ export default function Footer({ lang }: FooterProps) {
             </h5>
             <ul className="space-y-2 text-xs text-white/80 font-medium">
               <li>
-                <Link href="#matrimony" className="hover:text-[#FACC15] transition-colors">
+                <Link href="/#matrimony" className="hover:text-[#FACC15] transition-colors">
                   குறும்பர் வரன் தேடல் (Matrimony)
                 </Link>
               </li>
               <li>
-                <Link href="#marketplace" className="hover:text-[#FACC15] transition-colors">
+                <Link href="/#marketplace" className="hover:text-[#FACC15] transition-colors">
                   செம்மறி ஆடு & கம்பளி சந்தை (Marketplace)
                 </Link>
               </li>
               <li>
-                <Link href="#jobs" className="hover:text-[#FACC15] transition-colors">
+                <Link href="/#jobs" className="hover:text-[#FACC15] transition-colors">
                   வேலைவாய்ப்பு மையம் (Job Portal)
                 </Link>
               </li>
               <li>
-                <Link href="#register" className="hover:text-[#FACC15] transition-colors">
+                <Link href="/#register" className="hover:text-[#FACC15] transition-colors">
                   QR டிஜிட்டல் உறுப்பினர் அட்டை (Digital ID)
                 </Link>
               </li>
               <li>
-                <Link href="#contact" className="hover:text-[#FACC15] transition-colors">
+                <Link href="/#contact" className="hover:text-[#FACC15] transition-colors">
                   மாணவர் கல்வி நிதி (Scholarships)
                 </Link>
               </li>
@@ -167,13 +159,13 @@ export default function Footer({ lang }: FooterProps) {
             © 2026 தமிழ்நாடு குறும்பர் சமுதாய சங்கம். அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை. (www.kurumbar.org)
           </p>
           <div className="flex items-center gap-6 text-[11px]">
-            <Link href="#contact" className="hover:text-[#FACC15]">
+            <Link href="/#contact" className="hover:text-[#FACC15]">
               விதிமுறைகள் & கொள்கை (Terms)
             </Link>
-            <Link href="#verify" className="hover:text-[#FACC15]">
+            <Link href="/#verify" className="hover:text-[#FACC15]">
               தனியுரிமை கொள்கை (Privacy)
             </Link>
-            <Link href="#contact" className="hover:text-[#FACC15]">
+            <Link href="/#contact" className="hover:text-[#FACC15]">
               உதவி மையம் (Support)
             </Link>
           </div>

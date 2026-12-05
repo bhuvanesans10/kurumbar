@@ -488,6 +488,7 @@ export default function IdVerificationWidget({ lang }: IdVerificationProps) {
                       src={memberResult.photoUrl || "/images/member_avatar.png"}
                       alt={memberResult.nameTa}
                       fill
+                      unoptimized={Boolean(memberResult.photoUrl?.startsWith("data:"))}
                       className="object-cover"
                     />
                   </div>

@@ -88,10 +88,10 @@ interface MemberApplication {
 const INITIAL_APPLICATIONS: MemberApplication[] = [
   {
     id: 'TN04M0001042',
-    nameTa: 'சு. புவனேசன்',
-    nameEn: 'S. Bhuvanesan',
+    nameTa: 'கே. செந்தில்குமார்',
+    nameEn: 'K. Senthilkumar',
     gender: 'M',
-    phone: '+91 94432 12345',
+    phone: '+91 98765 43210',
     district: 'ஈரோடு (Erode)',
     kulam: 'அத்தி குலம் (Athi Kulam)',
     aadhaarMasked: 'XXXX-XXXX-8942',

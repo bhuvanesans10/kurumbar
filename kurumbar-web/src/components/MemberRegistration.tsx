@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import {
   TN_DISTRICTS_DATA,
   KULAM_OPTIONS,
@@ -25,6 +26,95 @@ interface MemberRegistrationProps {
   lang: "ta" | "en";
 }
 
+interface MemberFormState {
+  nameEn: string;
+  nameTa: string;
+  mobile: string;
+  gender: "MALE" | "FEMALE";
+  dob: string;
+  bloodGroup: string;
+  fatherName: string;
+  maritalStatus: string;
+  childrenMale: string;
+  childrenFemale: string;
+  district: string;
+  constituency: string;
+  address: string;
+  pincode: string;
+  kulam: string;
+  kuladeivam: string;
+  education: string;
+  professionSector: string;
+  jobTitle: string;
+  houseType: string;
+  landAvailable: string;
+  landDetails: string;
+  photoUrl: string;
+}
+
+const INITIAL_FORM_DATA: MemberFormState = {
+  nameEn: "",
+  nameTa: "",
+  mobile: "",
+  gender: "MALE",
+  dob: "",
+  bloodGroup: "",
+  fatherName: "",
+  maritalStatus: "Unmarried",
+  childrenMale: "0",
+  childrenFemale: "0",
+  district: "",
+  constituency: "",
+  address: "",
+  pincode: "",
+  kulam: "",
+  kuladeivam: "",
+  education: "",
+  professionSector: "PRIVATE",
+  jobTitle: "",
+  houseType: "OWN",
+  landAvailable: "NO",
+  landDetails: "",
+  photoUrl: "",
+};
+
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+
+function resizeImageToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Failed to read photo file."));
+    reader.onload = () => {
+      const rawDataUrl = typeof reader.result === "string" ? reader.result : "";
+      if (!rawDataUrl) {
+        reject(new Error("Empty photo file."));
+        return;
+      }
+      const img = new window.Image();
+      img.onload = () => {
+        const maxWidth = 320;
+        const maxHeight = 400;
+        const ratio = Math.min(maxWidth / img.width, maxHeight / img.height, 1);
+        const targetW = Math.max(1, Math.round(img.width * ratio));
+        const targetH = Math.max(1, Math.round(img.height * ratio));
+        const canvas = document.createElement("canvas");
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(rawDataUrl);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+        resolve(canvas.toDataURL("image/jpeg", 0.82));
+      };
+      img.onerror = () => resolve(rawDataUrl);
+      img.src = rawDataUrl;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 export default function MemberRegistration({ lang }: MemberRegistrationProps) {
   const isTa = lang === "ta";
 
@@ -32,44 +122,31 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
   const [step, setStep] = useState<number>(1);
   const [otpSent, setOtpSent] = useState<boolean>(false);
   const [otpVerified, setOtpVerified] = useState<boolean>(false);
-  const [generatedOtp, setGeneratedOtp] = useState<string | null>(null);
+  const [sandboxOtp, setSandboxOtp] = useState<string | null>(null);
+  const [otpDeliveryMode, setOtpDeliveryMode] = useState<"SMS" | "SANDBOX">("SANDBOX");
+  const [otpChallengeToken, setOtpChallengeToken] = useState<string | null>(null);
+  const [verificationToken, setVerificationToken] = useState<string | null>(null);
   const [otpInput, setOtpInput] = useState<string>("");
   const [otpTimer, setOtpTimer] = useState<number>(0);
   const [isSendingOtp, setIsSendingOtp] = useState<boolean>(false);
+  const [isVerifyingOtp, setIsVerifyingOtp] = useState<boolean>(false);
   const [declarationAgreed, setDeclarationAgreed] = useState<boolean>(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   // Form Data - Clean blank initial state without predefined/hardcoded demo values
-  const [formData, setFormData] = useState({
-    nameEn: "",
-    nameTa: "",
-    mobile: "",
-    gender: "MALE" as "MALE" | "FEMALE",
-    dob: "",
-    bloodGroup: "",
-    fatherName: "",
-    maritalStatus: "Unmarried",
-    childrenMale: "0",
-    childrenFemale: "0",
-    district: "",
-    constituency: "",
-    address: "",
-    pincode: "",
-    kulam: "",
-    kuladeivam: "",
-    education: "",
-    professionSector: "PRIVATE",
-    jobTitle: "",
-    houseType: "OWN",
-    landAvailable: "NO",
-    landDetails: "",
-    photoUrl: "",
-  });
+  const [formData, setFormData] = useState<MemberFormState>(INITIAL_FORM_DATA);
 
   // Card flip state in preview
   const [showCardBack, setShowCardBack] = useState<boolean>(false);
-  const [isGenerated, setIsGenerated] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [issuedDateLabel] = useState<string>(() =>
+    new Date().toLocaleDateString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    }),
+  );
   const [serverMember, setServerMember] = useState<{
     id: string;
     membershipId: string;
@@ -78,7 +155,7 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
 
   // OTP Countdown timer effect
   useEffect(() => {
-    let interval: NodeJS.Timeout | null = null;
+    let interval: ReturnType<typeof setInterval> | null = null;
     if (otpTimer > 0) {
       interval = setInterval(() => {
         setOtpTimer((prev) => (prev > 0 ? prev - 1 : 0));
@@ -89,10 +166,12 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
     };
   }, [otpTimer]);
 
-  // Handle sending OTP with phone validation
-  const handleSendOtp = () => {
+  // Handle sending 6-digit OTP via server OTP API
+  const handleSendOtp = async () => {
+    if (isSendingOtp) return;
+    const mobile = formData.mobile.trim();
     const mobileRegex = /^[6-9]\d{9}$/;
-    if (!mobileRegex.test(formData.mobile.trim())) {
+    if (!mobileRegex.test(mobile)) {
       setErrors((prev) => ({
         ...prev,
         mobile: isTa
@@ -103,13 +182,52 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
     }
 
     setIsSendingOtp(true);
-    setTimeout(() => {
-      // Generate 4-digit verification code
-      const code = Math.floor(1000 + Math.random() * 9000).toString();
-      setGeneratedOtp(code);
+    try {
+      const res = await fetch("/api/otp/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mobile, purpose: "REGISTRATION" }),
+      });
+
+      const data = (await res.json().catch(() => ({}))) as {
+        message?: string | string[];
+        devOtp?: string;
+        deliveryMode?: "SMS" | "SANDBOX";
+        resendAfterSeconds?: number;
+        challengeToken?: string;
+      };
+
+      if (!res.ok) {
+        const rawMsg = Array.isArray(data.message)
+          ? data.message.join(", ")
+          : data.message;
+        const msg =
+          rawMsg ||
+          (res.status === 409
+            ? isTa
+              ? "இந்த கைபேசி எண் ஏற்கனவே பதிவு செய்யப்பட்டுள்ளது."
+              : "This mobile number is already registered."
+            : isTa
+              ? "OTP அனுப்ப முடியவில்லை. மீண்டும் முயற்சிக்கவும்."
+              : "Unable to send OTP. Please try again.");
+        setErrors((prev) => ({ ...prev, mobile: msg }));
+        return;
+      }
+
+      setOtpChallengeToken(
+        typeof data.challengeToken === "string" ? data.challengeToken : null,
+      );
+      setOtpDeliveryMode(data.deliveryMode === "SMS" ? "SMS" : "SANDBOX");
+      setSandboxOtp(typeof data.devOtp === "string" ? data.devOtp : null);
       setOtpSent(true);
-      setOtpTimer(60);
-      setIsSendingOtp(false);
+      setOtpVerified(false);
+      setVerificationToken(null);
+      setOtpTimer(
+        typeof data.resendAfterSeconds === "number" &&
+          data.resendAfterSeconds > 0
+          ? data.resendAfterSeconds
+          : 30,
+      );
       setOtpInput("");
       setErrors((prev) => {
         const next = { ...prev };
@@ -117,48 +235,96 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
         delete next.otp;
         return next;
       });
-    }, 600);
-  };
-
-  // Handle verifying the entered OTP
-  const handleVerifyOtp = () => {
-    if (!otpInput.trim()) {
+    } catch {
       setErrors((prev) => ({
         ...prev,
-        otp: isTa ? "OTP எண்ணை உள்ளிடவும்" : "Please enter the OTP code",
+        mobile: isTa
+          ? "இணைய இணைப்புப் பிழை. OTP அனுப்ப மீண்டும் முயற்சிக்கவும்."
+          : "Network error while requesting OTP. Please try again.",
+      }));
+    } finally {
+      setIsSendingOtp(false);
+    }
+  };
+
+  // Handle verifying the entered 6-digit OTP against server OTP API
+  const handleVerifyOtp = async () => {
+    if (isVerifyingOtp) return;
+    const code = otpInput.trim();
+    if (!/^\d{6}$/.test(code)) {
+      setErrors((prev) => ({
+        ...prev,
+        otp: isTa
+          ? "6 இலக்க OTP குறியீட்டை உள்ளிடவும்"
+          : "Please enter the 6-digit OTP code",
       }));
       return;
     }
 
-    if (
-      otpInput.trim() === generatedOtp ||
-      (process.env.NODE_ENV !== "production" && otpInput.trim() === "8942")
-    ) {
+    setIsVerifyingOtp(true);
+    try {
+      const res = await fetch("/api/otp/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mobile: formData.mobile.trim(),
+          otp: code,
+          ...(otpChallengeToken ? { challengeToken: otpChallengeToken } : {}),
+        }),
+      });
+
+      const data = (await res.json().catch(() => ({}))) as {
+        verified?: boolean;
+        verificationToken?: string;
+        message?: string | string[];
+      };
+
+      if (!res.ok || !data.verified) {
+        const rawMsg = Array.isArray(data.message)
+          ? data.message.join(", ")
+          : data.message;
+        setErrors((prev) => ({
+          ...prev,
+          otp:
+            rawMsg ||
+            (isTa
+              ? "தவறான OTP குறியீடு! மீண்டும் சரிபார்த்து உள்ளிடவும்"
+              : "Invalid OTP code. Please enter the correct code"),
+        }));
+        return;
+      }
+
       setOtpVerified(true);
+      setVerificationToken(data.verificationToken ?? null);
+      setSandboxOtp(null);
       setErrors((prev) => {
         const next = { ...prev };
         delete next.otp;
         return next;
       });
-    } else {
+    } catch {
       setErrors((prev) => ({
         ...prev,
         otp: isTa
-          ? "தவறான OTP குறியீடு! மீண்டும் சரிபார்த்து உள்ளிடவும்"
-          : "Invalid OTP code. Please enter the correct code",
+          ? "OTP சரிபார்ப்பு சேவையை அணுக முடியவில்லை. மீண்டும் முயற்சிக்கவும்."
+          : "Unable to reach OTP verification service. Please try again.",
       }));
+    } finally {
+      setIsVerifyingOtp(false);
     }
   };
 
   // Clear specific field error on change and reset OTP verification if mobile changes
-  const updateField = (field: string, value: string) => {
+  const updateField = (field: keyof MemberFormState, value: string) => {
     if (field === "mobile") {
       const cleaned = value.replace(/\D/g, "");
       setFormData((prev) => ({ ...prev, mobile: cleaned }));
       if (otpSent || otpVerified) {
         setOtpSent(false);
         setOtpVerified(false);
-        setGeneratedOtp(null);
+        setSandboxOtp(null);
+        setOtpChallengeToken(null);
+        setVerificationToken(null);
         setOtpInput("");
         setOtpTimer(0);
       }
@@ -284,67 +450,166 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
     return `TN${districtCode}${genderCode}0000001`;
   };
 
-  // Handle District Change to sync Constituencies
+  // Handle District Change to sync Constituencies and clear district error
   const handleDistrictChange = (dist: string) => {
     const constituencies = TN_DISTRICTS_DATA[dist] || [];
-    setFormData({
-      ...formData,
+    setFormData((prev) => ({
+      ...prev,
       district: dist,
       constituency: constituencies[0] || "",
-    });
+    }));
+    if (errors.district) {
+      setErrors((prev) => {
+        const next = { ...prev };
+        delete next.district;
+        return next;
+      });
+    }
+  };
+
+  const handlePhotoUpload = async (file: File | undefined) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setErrors((prev) => ({
+        ...prev,
+        photo: isTa
+          ? "சரியான படக் கோப்பை (JPG, PNG, WEBP) தேர்ந்தெடுக்கவும்"
+          : "Please select a valid image file (JPG, PNG, WEBP)",
+      }));
+      return;
+    }
+    if (file.size > MAX_PHOTO_BYTES) {
+      setErrors((prev) => ({
+        ...prev,
+        photo: isTa
+          ? "புகைப்படத்தின் அளவு 5MB-க்கும் குறைவாக இருக்க வேண்டும்"
+          : "Photo size must be 5MB or less",
+      }));
+      return;
+    }
+    try {
+      const dataUrl = await resizeImageToDataUrl(file);
+      setFormData((prev) => ({ ...prev, photoUrl: dataUrl }));
+      setErrors((prev) => {
+        const next = { ...prev };
+        delete next.photo;
+        return next;
+      });
+    } catch {
+      setErrors((prev) => ({
+        ...prev,
+        photo: isTa
+          ? "புகைப்படத்தை படிக்க முடியவில்லை. வேறு படத்தை முயற்சிக்கவும்."
+          : "Could not read photo file. Please try another image.",
+      }));
+    }
+  };
+
+  const handleResetForm = () => {
+    setFormData(INITIAL_FORM_DATA);
+    setStep(1);
+    setOtpSent(false);
+    setOtpVerified(false);
+    setSandboxOtp(null);
+    setOtpChallengeToken(null);
+    setVerificationToken(null);
+    setOtpInput("");
+    setOtpTimer(0);
+    setDeclarationAgreed(false);
+    setErrors({});
+    setSubmitError(null);
+    setServerMember(null);
+    setShowCardBack(false);
   };
 
   const handleNext = async () => {
+    if (isSubmitting) return;
     if (!validateStep(step)) {
       return;
     }
     if (step < 4) {
+      setSubmitError(null);
       setStep(step + 1);
-    } else {
-      setIsSubmitting(true);
-      try {
-        const apiUrl =
-          process.env.NEXT_PUBLIC_API_URL || "http://localhost:3005/api";
-        const res = await fetch(`${apiUrl}/members`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            nameTa: formData.nameTa,
-            nameEn: formData.nameEn,
-            mobile: formData.mobile,
-            gender: formData.gender,
-            dob: formData.dob || undefined,
-            bloodGroup: formData.bloodGroup || undefined,
-            fatherName: formData.fatherName || undefined,
-            maritalStatus: formData.maritalStatus || undefined,
-            childrenMale: parseInt(formData.childrenMale) || 0,
-            childrenFemale: parseInt(formData.childrenFemale) || 0,
-            district: formData.district,
-            constituency: formData.constituency || undefined,
-            address: formData.address,
-            pincode: formData.pincode,
-            kulam: formData.kulam,
-            kuladeivam: formData.kuladeivam || undefined,
-            education: formData.education || undefined,
-            professionSector: formData.professionSector || undefined,
-            jobTitle: formData.jobTitle || undefined,
-            houseType: formData.houseType || undefined,
-            landAvailable: formData.landAvailable || undefined,
-            landDetails: formData.landDetails || undefined,
-            photoUrl: formData.photoUrl || undefined,
-            aadhaarMasked: "XXXX-XXXX-" + (otpInput || "8942"),
-          }),
-        });
+      return;
+    }
 
-        if (res.ok) {
-          const data = await res.json();
-          setServerMember(data);
-        }
-      } catch (err) {
-        console.warn("API registration fallback to offline preview:", err);
-      } finally {
-        setIsSubmitting(false);
-        setIsGenerated(true);
+    setIsSubmitting(true);
+    setSubmitError(null);
+    let shouldAdvanceToCard = false;
+
+    try {
+      const apiUrl = (
+        process.env.NEXT_PUBLIC_API_URL || "http://localhost:3005/api"
+      ).replace(/\/+$/, "");
+      const res = await fetch(`${apiUrl}/members`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(verificationToken
+            ? { "X-Otp-Verification-Token": verificationToken }
+            : {}),
+        },
+        body: JSON.stringify({
+          nameTa: formData.nameTa.trim(),
+          nameEn: formData.nameEn.trim(),
+          mobile: formData.mobile.trim(),
+          gender: formData.gender,
+          dob: formData.dob.trim() || undefined,
+          bloodGroup: formData.bloodGroup.trim() || undefined,
+          fatherName: formData.fatherName.trim() || undefined,
+          maritalStatus: formData.maritalStatus.trim() || undefined,
+          childrenMale: parseInt(formData.childrenMale, 10) || 0,
+          childrenFemale: parseInt(formData.childrenFemale, 10) || 0,
+          district: formData.district.trim(),
+          constituency: formData.constituency.trim() || undefined,
+          address: formData.address.trim(),
+          pincode: formData.pincode.trim(),
+          kulam: formData.kulam.trim(),
+          kuladeivam: formData.kuladeivam.trim() || undefined,
+          education: formData.education.trim() || undefined,
+          professionSector: formData.professionSector.trim() || undefined,
+          jobTitle: formData.jobTitle.trim() || undefined,
+          houseType: formData.houseType.trim() || undefined,
+          landAvailable: formData.landAvailable.trim() || undefined,
+          landDetails: formData.landDetails.trim() || undefined,
+          photoUrl: formData.photoUrl.trim() || undefined,
+        }),
+      });
+
+      if (res.ok) {
+        const data = (await res.json()) as {
+          id: string;
+          membershipId: string;
+          status: string;
+        };
+        setServerMember(data);
+        shouldAdvanceToCard = true;
+      } else {
+        const errData = (await res.json().catch(() => ({}))) as {
+          message?: string | string[];
+        };
+        const rawMsg = Array.isArray(errData.message)
+          ? errData.message.join(", ")
+          : errData.message;
+        setSubmitError(
+          rawMsg ||
+            (res.status === 409
+              ? isTa
+                ? "இந்த கைபேசி எண் ஏற்கனவே உறுப்பினராகப் பதிவு செய்யப்பட்டுள்ளது."
+                : "A member with this mobile number is already registered."
+              : isTa
+                ? "உறுப்பினர் பதிவில் பிழை ஏற்பட்டது. விவரங்களைச் சரிபார்க்கவும்."
+                : "Registration failed. Please verify your details and try again."),
+        );
+      }
+    } catch (err) {
+      // Backend server unreachable (e.g., standalone static preview): allow local preview with notice
+      console.warn("API server unreachable; showing local ID preview:", err);
+      setServerMember(null);
+      shouldAdvanceToCard = true;
+    } finally {
+      setIsSubmitting(false);
+      if (shouldAdvanceToCard) {
         setStep(5);
       }
     }
@@ -439,7 +704,7 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
                     className={`w-full px-4 py-2.5 rounded-xl border outline-hidden font-medium text-sm ${
                       errors.nameEn ? "border-red-500 bg-red-50/30" : "border-[#E2E8F0] focus:border-[#15803D]"
                     }`}
-                    placeholder="e.g. S. Bhuvanesan"
+                    placeholder="e.g. K. Senthilkumar"
                   />
                   {errors.nameEn && (
                     <p className="text-[11px] font-bold text-red-600 mt-1 flex items-center gap-1">
@@ -459,7 +724,7 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
                     className={`w-full px-4 py-2.5 rounded-xl border outline-hidden font-medium text-sm ${
                       errors.nameTa ? "border-red-500 bg-red-50/30" : "border-[#E2E8F0] focus:border-[#15803D]"
                     }`}
-                    placeholder="எ.கா. சு. புவனேசன்"
+                    placeholder="எ.கா. கே. செந்தில்குமார்"
                   />
                   {errors.nameTa && (
                     <p className="text-[11px] font-bold text-red-600 mt-1 flex items-center gap-1">
@@ -523,24 +788,24 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
                   {/* OTP Verification Box */}
                   {otpSent && !otpVerified && (
                     <div className="mt-3 p-3.5 bg-[#F0FDF4] border border-[#86EFAC] rounded-xl space-y-2.5 animate-in fade-in duration-200">
-                      {/* Interactive Demo SMS Notification Banner */}
-                      {generatedOtp && (
+                      {/* Sandbox Preview Banner (shown only when API is in sandbox mode and returns devOtp) */}
+                      {sandboxOtp && otpDeliveryMode === "SANDBOX" ? (
                         <div className="bg-[#FEF9C3] border border-[#FACC15] p-2.5 rounded-lg flex items-center justify-between text-xs">
                           <div className="flex items-center gap-2">
                             <span className="text-base">📲</span>
                             <div>
                               <span className="font-bold text-[#854D0E] block">
-                                {isTa ? "எஸ்.எம்.எஸ் குறியீடு (SMS Code):" : "Demo Verification Code:"}
+                                {isTa ? "OTP சர்வர் சோதனை குறியீடு (Sandbox OTP):" : "API Sandbox OTP Code:"}
                               </span>
                               <span className="font-mono font-black text-sm text-[#14532D] tracking-widest">
-                                {generatedOtp}
+                                {sandboxOtp}
                               </span>
                             </div>
                           </div>
                           <button
                             type="button"
                             onClick={() => {
-                              setOtpInput(generatedOtp);
+                              setOtpInput(sandboxOtp);
                               setErrors((prev) => {
                                 const next = { ...prev };
                                 delete next.otp;
@@ -552,11 +817,17 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
                             {isTa ? "தானாக நிரப்புக" : "Auto-fill"}
                           </button>
                         </div>
+                      ) : (
+                        <p className="text-[11px] font-semibold text-[#14532D]">
+                          {isTa
+                            ? `+91 ${formData.mobile} என்ற எண்ணிற்கு 6 இலக்க SMS OTP அனுப்பப்பட்டுள்ளது.`
+                            : `A 6-digit verification OTP has been sent via SMS to +91 ${formData.mobile}.`}
+                        </p>
                       )}
 
                       <div className="flex items-center justify-between">
                         <label className="text-[11px] font-bold text-[#14532D] uppercase">
-                          {isTa ? "4-இலக்க OTP குறியீட்டை உள்ளிடவும்" : "Enter 4-Digit OTP Code"}
+                          {isTa ? "6-இலக்க OTP குறியீட்டை உள்ளிடவும்" : "Enter 6-Digit OTP Code"}
                         </label>
                         {otpTimer > 0 ? (
                           <span className="text-[11px] font-mono text-[#64748B]">
@@ -566,7 +837,8 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
                           <button
                             type="button"
                             onClick={handleSendOtp}
-                            className="text-[11px] font-bold text-[#15803D] hover:underline cursor-pointer"
+                            disabled={isSendingOtp}
+                            className="text-[11px] font-bold text-[#15803D] hover:underline cursor-pointer disabled:opacity-50"
                           >
                             {isTa ? "மீண்டும் OTP அனுப்புக" : "Resend OTP"}
                           </button>
@@ -576,7 +848,8 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
                       <div className="flex gap-2">
                         <input
                           type="text"
-                          maxLength={4}
+                          inputMode="numeric"
+                          maxLength={6}
                           value={otpInput}
                           onChange={(e) => {
                             const val = e.target.value.replace(/\D/g, "");
@@ -589,16 +862,33 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
                               });
                             }
                           }}
-                          placeholder="e.g. 8942"
+                          placeholder="• • • • • •"
                           className="flex-1 px-3 py-2 bg-white rounded-lg border border-[#86EFAC] focus:border-[#15803D] text-center font-mono font-black tracking-widest text-base text-[#14532D] outline-hidden"
                         />
                         <button
                           type="button"
                           onClick={handleVerifyOtp}
-                          className="bg-[#15803D] hover:bg-[#14532D] text-white text-xs font-bold px-4 py-2 rounded-lg shadow-xs transition-all flex items-center gap-1 cursor-pointer"
+                          disabled={isVerifyingOtp || otpInput.length !== 6}
+                          className={`text-xs font-bold px-4 py-2 rounded-lg shadow-xs transition-all flex items-center gap-1 ${
+                            otpInput.length === 6 && !isVerifyingOtp
+                              ? "bg-[#15803D] hover:bg-[#14532D] text-white cursor-pointer"
+                              : "bg-[#CBD5E1] text-[#64748B] cursor-not-allowed"
+                          }`}
                         >
-                          <ShieldCheck className="w-3.5 h-3.5" />
-                          <span>{isTa ? "சரிபார்க்க" : "Verify"}</span>
+                          {isVerifyingOtp ? (
+                            <RotateCw className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <ShieldCheck className="w-3.5 h-3.5" />
+                          )}
+                          <span>
+                            {isVerifyingOtp
+                              ? isTa
+                                ? "சரிபார்க்கிறது..."
+                                : "Verifying..."
+                              : isTa
+                                ? "சரிபார்க்க"
+                                : "Verify"}
+                          </span>
                         </button>
                       </div>
 
@@ -680,7 +970,7 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
                     <option value="">{isTa ? "இரத்த வகை தேர்ந்தெடுக்கவும் (Select Blood Group)" : "Select Blood Group"}</option>
                     {BLOOD_GROUPS.map((bg) => (
                       <option key={bg} value={bg}>
-                        {bg} Positive / Negative
+                        {bg}
                       </option>
                     ))}
                   </select>
@@ -1025,6 +1315,7 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
                       alt="Uploaded Preview"
                       width={144}
                       height={176}
+                      unoptimized={formData.photoUrl.startsWith("data:")}
                       className="w-full h-full object-cover"
                     />
                   </div>
@@ -1046,13 +1337,15 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
                       type="file"
                       accept="image/*"
                       onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) {
-                          setFormData({ ...formData, photoUrl: URL.createObjectURL(file) });
-                        }
+                        void handlePhotoUpload(e.target.files?.[0]);
                       }}
                       className="mt-3 text-xs text-[#475569] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#15803D] file:text-white hover:file:bg-[#14532D]"
                     />
+                    {errors.photo && (
+                      <p className="text-[11px] font-bold text-red-600 mt-2 flex items-center justify-center gap-1">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {errors.photo}
+                      </p>
+                    )}
                   </div>
 
                   <div className={`p-4 rounded-xl border ${errors.declaration ? "bg-red-50 border-red-400" : "bg-[#FEF9C3] border-[#FACC15]"}`}>
@@ -1095,11 +1388,17 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
                   <Sparkles className="w-4 h-4 text-[#15803D]" />
                   <span>{isTa ? "உறுப்பினர் பதிவு வெற்றிகரமாக முடிந்தது!" : "Member ID Card Successfully Generated!"}</span>
                 </div>
-                {serverMember && (
+                {serverMember ? (
                   <div className="mt-1 block">
                     <span className="inline-flex items-center gap-1.5 bg-[#15803D] text-white text-[11px] font-bold px-3 py-1 rounded-full shadow-xs">
                       <ShieldCheck className="w-3.5 h-3.5 text-[#FACC15]" />
                       <span>நேரடி சர்வர் பதிவேற்றம் உறுதி செய்யப்பட்டது (Server Registered: {serverMember.membershipId})</span>
+                    </span>
+                  </div>
+                ) : (
+                  <div className="mt-1 block">
+                    <span className="inline-flex items-center gap-1.5 bg-[#FEF9C3] text-[#854D0E] border border-[#FACC15] text-[11px] font-bold px-3 py-1 rounded-full">
+                      <span>{isTa ? "தற்காலிக மாதிரி அட்டை (சர்வர் இணைப்பு கிடைத்ததும் பதிவு செய்யவும்)" : "Local Preview Card (Backend API offline)"}</span>
                     </span>
                   </div>
                 )}
@@ -1156,6 +1455,7 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
                               alt="Member Photo"
                               width={96}
                               height={112}
+                              unoptimized={formData.photoUrl.startsWith("data:")}
                               className="w-full h-full object-cover"
                             />
                           </div>
@@ -1265,7 +1565,7 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
 
                       <div className="mt-4 pt-3 border-t border-white/20 bg-black/25 -mx-6 -mb-6 p-4 rounded-b-2xl flex items-center justify-between text-[10px] text-white/80">
                         <div>
-                          <span>வழங்கிய தேதி: 24-Nov-2026</span>
+                          <span>வழங்கிய தேதி: {issuedDateLabel}</span>
                           <span className="block text-[#FACC15] font-bold">செல்லுபடியாகும் காலம்: ஆயுள் முழுதும்</span>
                         </div>
                         <div className="text-right">
@@ -1300,24 +1600,29 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
                   <Download className="w-4 h-4 text-[#FACC15]" />
                   <span>அட்டையை பதிவிறக்குக (Download / Print ID)</span>
                 </button>
-                <a
-                  href="#verify"
+                <Link
+                  href="/#verify"
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-white text-[#14532D] border-2 border-[#15803D] text-sm font-bold px-6 py-3 rounded-xl hover:bg-[#DCFCE7]/40 shadow-xs"
                 >
                   <ShieldCheck className="w-4 h-4 text-[#15803D]" />
                   <span>பொது சரிபார்ப்பு காண்க (Verify QR Online)</span>
-                </a>
+                </Link>
                 <button
                   type="button"
-                  onClick={() => {
-                    setStep(1);
-                    setIsGenerated(false);
-                  }}
-                  className="w-full sm:w-auto text-xs text-[#475569] font-semibold hover:text-[#14532D] underline"
+                  onClick={handleResetForm}
+                  className="w-full sm:w-auto text-xs text-[#475569] font-semibold hover:text-[#14532D] underline cursor-pointer"
                 >
                   புதிய உறுப்பினர் பதிவு செய்க
                 </button>
               </div>
+            </div>
+          )}
+
+          {/* Server Submission Error Banner */}
+          {step < 5 && submitError && (
+            <div className="mt-6 p-4 rounded-xl bg-red-50 border border-red-300 text-xs font-bold text-red-700 flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{submitError}</span>
             </div>
           )}
 
@@ -1328,7 +1633,8 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
                 <button
                   type="button"
                   onClick={handlePrev}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-[#E2E8F0] text-xs font-bold text-[#1E293B] hover:bg-[#FAFAF5]"
+                  disabled={isSubmitting}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-[#E2E8F0] text-xs font-bold text-[#1E293B] hover:bg-[#FAFAF5] disabled:opacity-50"
                 >
                   <ArrowLeft className="w-4 h-4" />
                   <span>முந்தைய படி (Back)</span>
@@ -1339,11 +1645,21 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
 
               <button
                 type="button"
-                onClick={handleNext}
-                className="inline-flex items-center gap-2 bg-[#15803D] hover:bg-[#14532D] text-white text-xs font-bold px-6 py-2.5 rounded-xl shadow-md hover:shadow-lg transition-all"
+                onClick={() => void handleNext()}
+                disabled={isSubmitting}
+                className="inline-flex items-center gap-2 bg-[#15803D] hover:bg-[#14532D] disabled:bg-[#94A3B8] text-white text-xs font-bold px-6 py-2.5 rounded-xl shadow-md hover:shadow-lg transition-all cursor-pointer disabled:cursor-not-allowed"
               >
-                <span>{step === 4 ? "டிஜிட்டல் அட்டை உருவாக்குக (Generate ID Card)" : "அடுத்த படி (Continue)"}</span>
-                <ArrowRight className="w-4 h-4 text-[#FACC15]" />
+                {isSubmitting ? (
+                  <>
+                    <RotateCw className="w-4 h-4 animate-spin text-[#FACC15]" />
+                    <span>{isTa ? "பதிவு செய்கிறது..." : "Registering..."}</span>
+                  </>
+                ) : (
+                  <>
+                    <span>{step === 4 ? "டிஜிட்டல் அட்டை உருவாக்குக (Generate ID Card)" : "அடுத்த படி (Continue)"}</span>
+                    <ArrowRight className="w-4 h-4 text-[#FACC15]" />
+                  </>
+                )}
               </button>
             </div>
           )}

@@ -199,7 +199,7 @@ export default function ContactSection({ lang }: ContactProps) {
                         className={`w-full px-4 py-2.5 rounded-xl border outline-hidden text-sm ${
                           errors.name ? "border-red-500 bg-red-50/30" : "border-[#E2E8F0] focus:border-[#15803D]"
                         }`}
-                        placeholder="எ.கா. சு. புவனேசன்"
+                        placeholder="எ.கா. மு. கார்த்திகேயன்"
                       />
                       {errors.name && (
                         <p className="text-[11px] font-bold text-red-600 mt-1">{errors.name}</p>
@@ -217,7 +217,7 @@ export default function ContactSection({ lang }: ContactProps) {
                         className={`w-full px-4 py-2.5 rounded-xl border outline-hidden text-sm ${
                           errors.mobile ? "border-red-500 bg-red-50/30" : "border-[#E2E8F0] focus:border-[#15803D]"
                         }`}
-                        placeholder="9443212345"
+                        placeholder="9876543210"
                       />
                       {errors.mobile && (
                         <p className="text-[11px] font-bold text-red-600 mt-1">{errors.mobile}</p>
