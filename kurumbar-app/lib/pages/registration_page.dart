@@ -8,6 +8,8 @@ import 'package:kurumbar/backend/providers/auth_provider.dart';
 import 'package:kurumbar/backend/api/protected_routes_api_service.dart';
 import 'package:kurumbar/data/kulam_data.dart';
 import 'package:kurumbar/utils/design_system.dart';
+import 'package:kurumbar/utils/dob_utils.dart';
+import 'package:kurumbar/widgets/dob_picker.dart';
 
 class RegistrationPage extends StatefulWidget {
   const RegistrationPage({super.key, this.otpService, this.apiService});
@@ -35,6 +37,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
   late final bool _ownsApiService;
 
   String _selectedGender = 'MALE';
+  String _selectedDob = '';
   String _selectedDistrict = 'ஈரோடு (Erode)';
   String _selectedKulam = kAllKurumbarKulamOptions.first;
   String _selectedBlood = 'O+';
@@ -278,6 +281,23 @@ class _RegistrationPageState extends State<RegistrationPage> {
         );
         return false;
       }
+      if (_selectedDob.isEmpty) {
+        _showError(
+          isTa
+              ? 'பிறந்த நாள், மாதம் மற்றும் ஆண்டை முழுமையாகத் தேர்ந்தெடுக்கவும்'
+              : 'Please select complete Date of Birth (Day, Month, and Year)',
+        );
+        return false;
+      }
+      final exactAge = calculateAgeFromIso(_selectedDob);
+      if (exactAge == null || exactAge < 18) {
+        _showError(
+          isTa
+              ? 'உறுப்பினர் வயது குறைந்தது 18 அல்லது அதற்கு மேல் இருக்க வேண்டும்'
+              : 'Member age must be 18 years or older',
+        );
+        return false;
+      }
     } else if (step == 1) {
       if (_selectedKulam.isEmpty || _selectedDistrict.isEmpty) {
         _showError(
@@ -350,6 +370,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
           'nameEn': _nameEnCtrl.text.trim(),
           'mobile': _phoneCtrl.text.trim(),
           'gender': _selectedGender,
+          if (_selectedDob.isNotEmpty) 'dob': _selectedDob,
           'district': _selectedDistrict,
           'address': _addressCtrl.text.trim(),
           'pincode': _pincodeCtrl.text.trim(),
@@ -396,6 +417,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
       'nameTa': _nameTaCtrl.text.trim(),
       'nameEn': _nameEnCtrl.text.trim(),
       'phone': '+91 ${_phoneCtrl.text.trim()}',
+      if (_selectedDob.isNotEmpty) 'dob': formatDobDisplay(_selectedDob),
       'district': _selectedDistrict,
       'kulam': _selectedKulam,
       if (_kuladeivamCtrl.text.trim().isNotEmpty)
@@ -706,6 +728,12 @@ class _RegistrationPageState extends State<RegistrationPage> {
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 16),
+              DateOfBirthPicker(
+                value: _selectedDob,
+                isTa: isTa,
+                onChanged: (iso) => setState(() => _selectedDob = iso),
               ),
               const SizedBox(height: 16),
               const Text(
