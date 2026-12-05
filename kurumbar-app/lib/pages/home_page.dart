@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:kurumbar/backend/providers/app_locale_provider.dart';
 import 'package:kurumbar/backend/providers/auth_provider.dart';
 import 'package:kurumbar/pages/digital_id_page.dart';
+import 'package:kurumbar/pages/kulam_directory_page.dart';
 import 'package:kurumbar/pages/login_page.dart';
 import 'package:kurumbar/pages/matrimony_page.dart';
 import 'package:kurumbar/pages/marketplace_page.dart';
@@ -379,6 +380,95 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
 
+            const SizedBox(height: 16),
+
+            // Featured Kulam & Kuladeivam Heritage Directory Banner
+            GestureDetector(
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const KulamDirectoryPage(),
+                  ),
+                );
+              },
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(15),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFFFFBEB), Color(0xFFDCFCE7)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: KurumbarDesignSystem.primaryGreen.withValues(
+                      alpha: 0.3,
+                    ),
+                  ),
+                  boxShadow: KurumbarDesignSystem.cardShadow,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: KurumbarDesignSystem.primaryDark,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Icon(
+                        Icons.temple_hindu_outlined,
+                        color: KurumbarDesignSystem.accentYellow,
+                        size: 26,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isTa
+                                ? 'குலமும் குலதெய்வமும்'
+                                : 'Kulam & Kuladeivam Directory',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 15,
+                              color: KurumbarDesignSystem.primaryDark,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            isTa
+                                ? '84 குல வகைகள் • 166 குலதெய்வம் & ஊர் விவரங்கள்'
+                                : '84 Kulam Types • 166 Sacred Deities & Oor Details',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: KurumbarDesignSystem.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: const BoxDecoration(
+                        color: KurumbarDesignSystem.primaryGreen,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.arrow_forward_ios,
+                        color: Colors.white,
+                        size: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
             const SizedBox(height: 22),
 
             // Quick Service Grid Section Title
@@ -420,10 +510,16 @@ class _HomePageState extends State<HomePage> {
                   onTap: () => setState(() => _currentIndex = 3),
                 ),
                 _serviceTile(
-                  icon: Icons.work_outline,
-                  color: const Color(0xFF2563EB),
-                  label: isTa ? 'வேலை\nவாய்ப்பு' : 'Jobs\nPortal',
-                  onTap: () => setState(() => _currentIndex = 3),
+                  icon: Icons.temple_hindu_outlined,
+                  color: const Color(0xFFB45309),
+                  label: isTa ? 'குலம் &\nகுலதெய்வம்' : 'Kulam &\nDeity',
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const KulamDirectoryPage(),
+                      ),
+                    );
+                  },
                 ),
                 _serviceTile(
                   icon: Icons.how_to_reg_outlined,
@@ -620,6 +716,14 @@ class _HomePageState extends State<HomePage> {
                     isTa ? 'குலம்' : 'Kulam',
                     member['kulam'],
                   ),
+                  if ((member['kuladeivam'] ?? '').toString().isNotEmpty) ...[
+                    const Divider(height: 1),
+                    _profileListTile(
+                      Icons.temple_hindu_outlined,
+                      isTa ? 'குலதெய்வம்' : 'Kuladeivam',
+                      member['kuladeivam'].toString(),
+                    ),
+                  ],
                   const Divider(height: 1),
                   _profileListTile(
                     Icons.location_on_outlined,
@@ -786,6 +890,7 @@ class _HomePageState extends State<HomePage> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(icon, size: 20, color: KurumbarDesignSystem.primaryGreen),
           const SizedBox(width: 14),
@@ -796,13 +901,16 @@ class _HomePageState extends State<HomePage> {
               color: KurumbarDesignSystem.textSecondary,
             ),
           ),
-          const Spacer(),
-          Text(
-            val,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
-              color: KurumbarDesignSystem.textPrimary,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              val,
+              textAlign: TextAlign.end,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+                color: KurumbarDesignSystem.textPrimary,
+              ),
             ),
           ),
         ],

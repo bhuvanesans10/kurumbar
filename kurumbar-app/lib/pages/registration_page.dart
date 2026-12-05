@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:kurumbar/backend/providers/app_locale_provider.dart';
 import 'package:kurumbar/backend/providers/auth_provider.dart';
 import 'package:kurumbar/backend/api/protected_routes_api_service.dart';
+import 'package:kurumbar/data/kulam_data.dart';
 import 'package:kurumbar/utils/design_system.dart';
 
 class RegistrationPage extends StatefulWidget {
@@ -19,8 +20,9 @@ class _RegistrationPageState extends State<RegistrationPage> {
   final _phoneCtrl = TextEditingController();
   final _addressCtrl = TextEditingController();
   final _pincodeCtrl = TextEditingController();
+  final _kuladeivamCtrl = TextEditingController();
   String _selectedDistrict = 'ஈரோடு (Erode)';
-  String _selectedKulam = 'செல்ல குலம் (Chella Kulam)';
+  String _selectedKulam = kAllKurumbarKulamOptions.first;
   String _selectedBlood = 'O+';
 
   final List<String> _districts = [
@@ -65,18 +67,6 @@ class _RegistrationPageState extends State<RegistrationPage> {
     'இதர மாவட்டம் / வெளிநாடு (Other / Diaspora)',
   ];
 
-  final List<String> _kulams = [
-    'செல்ல குலம் (Chella Kulam)',
-    'மன்னாடியார் குலம் (Mannadiyar)',
-    'காடை குலம் (Kaadai Kulam)',
-    'பெரியான குலம் (Periyana Kulam)',
-    'கோனார்குலம் (Konar Kulam)',
-    'மல்லிகுலம் (Malli Kulam)',
-    'பூசாரிகுலம் (Poosari Kulam)',
-    'காவல்குலம் (Kaaval Kulam)',
-    'ஆரியகுலம் (Aariya Kulam)',
-  ];
-
   @override
   void dispose() {
     _nameTaCtrl.dispose();
@@ -84,6 +74,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
     _phoneCtrl.dispose();
     _addressCtrl.dispose();
     _pincodeCtrl.dispose();
+    _kuladeivamCtrl.dispose();
     super.dispose();
   }
 
@@ -172,7 +163,9 @@ class _RegistrationPageState extends State<RegistrationPage> {
           'district': _selectedDistrict.split(' ')[0],
           'address': _addressCtrl.text.trim(),
           'pincode': _pincodeCtrl.text.trim(),
-          'kulam': _selectedKulam.split(' ')[0],
+          'kulam': _selectedKulam.split('(')[0].trim(),
+          if (_kuladeivamCtrl.text.trim().isNotEmpty)
+            'kuladeivam': _kuladeivamCtrl.text.trim(),
           'bloodGroup': _selectedBlood,
         },
       );
@@ -194,6 +187,8 @@ class _RegistrationPageState extends State<RegistrationPage> {
       'phone': '+91 ${_phoneCtrl.text.trim()}',
       'district': _selectedDistrict,
       'kulam': _selectedKulam,
+      if (_kuladeivamCtrl.text.trim().isNotEmpty)
+        'kuladeivam': _kuladeivamCtrl.text.trim(),
       'bloodGroup': _selectedBlood,
       'address': '${_addressCtrl.text.trim()} - ${_pincodeCtrl.text.trim()}',
       'id': membershipId,
@@ -274,29 +269,124 @@ class _RegistrationPageState extends State<RegistrationPage> {
                 onChanged: (val) => setState(() => _selectedBlood = val!),
               ),
             ] else if (_step == 1) ...[
-              const Text(
-                'குலம் (Kulam / Clan)',
-                style: TextStyle(
+              Text(
+                isTa
+                    ? 'குலம் (Kulam / 84+ குறும்பர் குலங்கள்)'
+                    : 'Kulam / Clan (All 84+ Kurumbar Kulams)',
+                style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 13,
                   color: KurumbarDesignSystem.textPrimary,
                 ),
               ),
               const SizedBox(height: 6),
-              DropdownButtonFormField<String>(
-                initialValue: _selectedKulam,
-                decoration: _inputDecor(),
-                items: _kulams
-                    .map(
-                      (k) => DropdownMenuItem(
-                        value: k,
-                        child: Text(k, style: const TextStyle(fontSize: 13)),
+              InkWell(
+                onTap: () => _openKulamPicker(isTa),
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 14,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: KurumbarDesignSystem.border),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _selectedKulam,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: KurumbarDesignSystem.primaryDark,
+                          ),
+                        ),
                       ),
-                    )
-                    .toList(),
-                onChanged: (val) => setState(() => _selectedKulam = val!),
+                      const Icon(
+                        Icons.search,
+                        size: 18,
+                        color: KurumbarDesignSystem.primaryGreen,
+                      ),
+                    ],
+                  ),
+                ),
               ),
               const SizedBox(height: 16),
+              _buildField(
+                isTa
+                    ? 'குலதெய்வம் & ஊர் (Kuladeivam Temple & Oor)'
+                    : 'Kuladeivam Temple & Village (Oor)',
+                _kuladeivamCtrl,
+                'எ.கா: வீரபத்திரசாமி தொட்டம்மாள் — பூச்சியூர் (கோவை)',
+              ),
+              Builder(
+                builder: (context) {
+                  final suggestions = findKuladeivamSuggestions(_selectedKulam);
+                  if (suggestions.isEmpty) return const SizedBox.shrink();
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 16),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: KurumbarDesignSystem.primaryGreenLight,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: KurumbarDesignSystem.primaryGreen.withValues(
+                          alpha: 0.25,
+                        ),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isTa
+                              ? 'உங்கள் குலத்திற்கான குலதெய்வம் & ஊர் பரிந்துரைகள் (தொட்டுத் தேர்ந்தெடுக்கவும்):'
+                              : 'Suggested Kuladeivam & Oor (tap to auto-fill):',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            color: KurumbarDesignSystem.primaryDark,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: suggestions.take(8).map((s) {
+                            final formatted =
+                                '${s.kuladeivamTa} — ${s.oorTa} (${s.districtTa})';
+                            return ActionChip(
+                              label: Text(
+                                '${s.kuladeivamTa} • ${s.oorTa}',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: KurumbarDesignSystem.primaryDark,
+                                ),
+                              ),
+                              backgroundColor: Colors.white,
+                              side: BorderSide(
+                                color: KurumbarDesignSystem.primaryGreen
+                                    .withValues(alpha: 0.3),
+                              ),
+                              onPressed: () {
+                                setState(() {
+                                  _kuladeivamCtrl.text = formatted;
+                                });
+                              },
+                            );
+                          }).toList(),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 4),
               const Text(
                 'சொந்த மாவட்டம் (Native District)',
                 style: TextStyle(
@@ -498,6 +588,123 @@ class _RegistrationPageState extends State<RegistrationPage> {
           ),
         ],
       ),
+    );
+  }
+
+  void _openKulamPicker(bool isTa) {
+    String modalQuery = '';
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            final filtered = kAllKurumbarKulamOptions
+                .where(
+                  (k) =>
+                      modalQuery.trim().isEmpty ||
+                      k.toLowerCase().contains(modalQuery.trim().toLowerCase()),
+                )
+                .toList();
+            return DraggableScrollableSheet(
+              initialChildSize: 0.72,
+              minChildSize: 0.45,
+              maxChildSize: 0.92,
+              expand: false,
+              builder: (_, scrollController) {
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade300,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        isTa
+                            ? 'உங்கள் குலத்தைத் தேர்வு செய்க (84+ குலங்கள்)'
+                            : 'Select Your Kulam (84+ Clans)',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15.5,
+                          color: KurumbarDesignSystem.primaryDark,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        onChanged: (v) => setModalState(() => modalQuery = v),
+                        decoration: InputDecoration(
+                          hintText: isTa
+                              ? 'குலம் தேடுக (எ.கா: வெள்ளி, அரச, ஆரிய)...'
+                              : 'Search Kulam...',
+                          prefixIcon: const Icon(Icons.search, size: 20),
+                          filled: true,
+                          fillColor: KurumbarDesignSystem.background,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(
+                              color: KurumbarDesignSystem.border,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Expanded(
+                        child: ListView.separated(
+                          controller: scrollController,
+                          itemCount: filtered.length,
+                          separatorBuilder: (_, _) => const Divider(height: 1),
+                          itemBuilder: (_, idx) {
+                            final opt = filtered[idx];
+                            final selected = opt == _selectedKulam;
+                            return ListTile(
+                              title: Text(
+                                opt,
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: selected
+                                      ? FontWeight.w900
+                                      : FontWeight.w600,
+                                  color: selected
+                                      ? KurumbarDesignSystem.primaryGreen
+                                      : KurumbarDesignSystem.textPrimary,
+                                ),
+                              ),
+                              trailing: selected
+                                  ? const Icon(
+                                      Icons.check_circle,
+                                      color: KurumbarDesignSystem.primaryGreen,
+                                    )
+                                  : null,
+                              onTap: () {
+                                setState(() => _selectedKulam = opt);
+                                Navigator.pop(ctx);
+                              },
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            );
+          },
+        );
+      },
     );
   }
 

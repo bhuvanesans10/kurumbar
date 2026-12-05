@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:kurumbar/backend/providers/app_locale_provider.dart';
 import 'package:kurumbar/backend/providers/auth_provider.dart';
+import 'package:kurumbar/pages/kulam_directory_page.dart';
 import 'package:kurumbar/utils/design_system.dart';
 
 class LoginPage extends StatefulWidget {
@@ -412,6 +413,44 @@ class _LoginPageState extends State<LoginPage> {
                         onPressed: () {
                           context.read<AuthProvider>().login(
                             phone: '+91 94432 12345',
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+
+                    // Direct access to Kulam & Kuladeivam Heritage Directory
+                    SizedBox(
+                      width: double.infinity,
+                      height: 46,
+                      child: OutlinedButton.icon(
+                        icon: const Icon(
+                          Icons.temple_hindu_outlined,
+                          size: 18,
+                          color: Color(0xFF92400E),
+                        ),
+                        label: Text(
+                          isTa
+                              ? 'குலமும் குலதெய்வமும் (84 குலங்கள் & ஊர்கள்)'
+                              : 'Browse Kulam & Kuladeivam (84 Clans)',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.bold,
+                            color: KurumbarDesignSystem.primaryDark,
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(color: Color(0xFFFDE68A)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          backgroundColor: const Color(0xFFFFFBEB),
+                        ),
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const KulamDirectoryPage(),
+                            ),
                           );
                         },
                       ),
