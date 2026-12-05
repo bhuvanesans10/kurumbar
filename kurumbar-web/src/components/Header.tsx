@@ -27,6 +27,7 @@ export default function Header({ lang, setLang }: HeaderProps) {
       verifyId: "உறுப்பினர் அட்டை சரிபார்ப்பு",
       home: "முகப்பு",
       about: "எங்களை பற்றி",
+      kulam: "குலதெய்வம்",
       register: "உறுப்பினர் பதிவு",
       matrimony: "வரன் தேடல்",
       marketplace: "சந்தை",
@@ -42,6 +43,7 @@ export default function Header({ lang, setLang }: HeaderProps) {
       verifyId: "Verify Member ID",
       home: "Home",
       about: "About Us",
+      kulam: "Kuladeivam",
       register: "Member Registry",
       matrimony: "Matrimony",
       marketplace: "Marketplace",
@@ -129,10 +131,16 @@ export default function Header({ lang, setLang }: HeaderProps) {
               {t.home}
             </Link>
             <Link
-              href="#about"
+              href="/#about"
               className="px-2 py-1.5 text-xs 2xl:text-[13px] font-bold text-[#1E293B] hover:text-[#15803D] hover:bg-[#DCFCE7]/50 rounded-lg transition-colors whitespace-nowrap"
             >
               {t.about}
+            </Link>
+            <Link
+              href="/#kulam"
+              className="px-2 py-1.5 text-xs 2xl:text-[13px] font-bold text-[#15803D] bg-[#DCFCE7]/50 hover:bg-[#DCFCE7] rounded-lg transition-colors whitespace-nowrap"
+            >
+              {t.kulam}
             </Link>
             <Link
               href="#matrimony"
@@ -247,11 +255,21 @@ export default function Header({ lang, setLang }: HeaderProps) {
               {t.home}
             </Link>
             <Link
-              href="#about"
+              href="/#about"
               onClick={() => setMobileMenuOpen(false)}
               className="px-3 py-2 rounded-lg text-sm font-bold text-[#1E293B] hover:bg-[#FAFAF5]"
             >
               {t.about}
+            </Link>
+            <Link
+              href="/#kulam"
+              onClick={() => setMobileMenuOpen(false)}
+              className="px-3 py-2 rounded-lg text-sm font-bold text-[#14532D] bg-[#FEF9C3]/60 hover:bg-[#FEF9C3] flex items-center justify-between"
+            >
+              <span>{lang === "ta" ? "குலமும் குலதெய்வமும் (84 குலங்கள்)" : "Kulam & Kuladeivam Directory"}</span>
+              <span className="text-[10px] font-black bg-[#14532D] text-[#FACC15] px-2 py-0.5 rounded-full">
+                166
+              </span>
             </Link>
             <Link
               href="#register"

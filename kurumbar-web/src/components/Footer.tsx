@@ -72,8 +72,13 @@ export default function Footer({ lang }: FooterProps) {
                 </Link>
               </li>
               <li>
-                <Link href="#about" className="hover:text-[#FACC15] transition-colors">
+                <Link href="/#about" className="hover:text-[#FACC15] transition-colors">
                   எங்களை பற்றி (About Us)
+                </Link>
+              </li>
+              <li>
+                <Link href="/kulam" className="hover:text-[#FACC15] transition-colors text-[#FACC15]">
+                  குலமும் குலதெய்வமும் (Kulam &amp; Kuladeivam)
                 </Link>
               </li>
               <li>

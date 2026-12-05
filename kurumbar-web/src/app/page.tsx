@@ -4,6 +4,7 @@ import { useState } from "react";
 import Header from "@/components/Header";
 import Hero from "@/components/Hero";
 import AboutSection from "@/components/AboutSection";
+import KulamDirectorySection from "@/components/KulamDirectorySection";
 import MemberRegistration from "@/components/MemberRegistration";
 import MatrimonySection from "@/components/MatrimonySection";
 import MarketplaceSection from "@/components/MarketplaceSection";
@@ -31,6 +32,9 @@ export default function HomePage() {
 
         {/* About Community Section */}
         <AboutSection lang={lang} />
+
+        {/* Kulam, Kuladeivam & Oor Heritage Directory */}
+        <KulamDirectorySection lang={lang} />
 
         {/* Interactive Member Registration & Live Digital ID Card Generator */}
         <MemberRegistration lang={lang} />

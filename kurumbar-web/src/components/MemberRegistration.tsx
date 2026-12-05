@@ -7,6 +7,7 @@ import {
   KULAM_OPTIONS,
   BLOOD_GROUPS,
 } from "@/data/mockData";
+import { findKuladeivamSuggestionsForKulam } from "@/data/kulamData";
 import {
   UserCheck,
   CheckCircle2,
@@ -886,7 +887,7 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
 
                 <div>
                   <label className="block text-xs font-bold text-[#1E293B] uppercase mb-1.5">
-                    குலதெய்வம் திருக்கோவில் (Kuladeivam Temple) *
+                    குலதெய்வம் திருக்கோவில் &amp; ஊர் (Kuladeivam Temple &amp; Oor) *
                   </label>
                   <input
                     type="text"
@@ -895,8 +896,36 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
                     className={`w-full px-4 py-2.5 rounded-xl border outline-hidden font-medium text-sm ${
                       errors.kuladeivam ? "border-red-500 bg-red-50/30" : "border-[#E2E8F0] focus:border-[#15803D]"
                     }`}
-                    placeholder="எ.கா. ஸ்ரீ பீரேஸ்வரர் கோவில், ஊர் பெயர்"
+                    placeholder="எ.கா. வீரபத்திரசாமி தொட்டம்மாள் — பூச்சியூர் (கோவை)"
                   />
+                  {formData.kulam && (() => {
+                    const suggestions = findKuladeivamSuggestionsForKulam(formData.kulam);
+                    if (suggestions.length === 0) return null;
+                    return (
+                      <div className="mt-2 p-2.5 rounded-xl bg-[#F0FDF4] border border-[#15803D]/20">
+                        <p className="text-[11px] font-bold text-[#14532D] mb-1.5">
+                          {isTa
+                            ? "உங்கள் குலத்திற்கான குலதெய்வம் & ஊர் பரிந்துரைகள் (கிளிக் செய்க):"
+                            : "Suggested Kuladeivam & Oor for your Kulam (click to fill):"}
+                        </p>
+                        <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
+                          {suggestions.slice(0, 10).map((s) => {
+                            const formatted = `${s.kuladeivamTa} — ${s.oorTa} (${s.districtTa})`;
+                            return (
+                              <button
+                                key={s.id}
+                                type="button"
+                                onClick={() => updateField("kuladeivam", formatted)}
+                                className="text-left text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-white hover:bg-[#DCFCE7] text-[#14532D] border border-[#15803D]/25 transition-colors cursor-pointer"
+                              >
+                                🙏 {s.kuladeivamTa} • {s.oorTa} ({s.districtTa})
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })()}
                   {errors.kuladeivam && (
                     <p className="text-[11px] font-bold text-red-600 mt-1 flex items-center gap-1">
                       <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {errors.kuladeivam}

@@ -1,3 +1,5 @@
+import { ALL_KURUMBAR_KULAM_OPTIONS } from "./kulamData";
+
 export interface DistrictConstituencyMap {
   [district: string]: string[];
 }
@@ -312,18 +314,7 @@ export const TN_DISTRICTS_DATA: DistrictConstituencyMap = {
   ],
 };
 
-export const KULAM_OPTIONS = [
-  "அத்தி குலம் (Athi Kulam)",
-  "முல்லை குலம் (Mullai Kulam)",
-  "கண்ணங்குலம் (Kannankulam)",
-  "செங்குலம் (Sengkulam)",
-  "சேரகுலம் (Cherakulam)",
-  "வேலங்குலம் (Velangkulam)",
-  "மல்லிகை குலம் (Malligai Kulam)",
-  "மயில்குலம் (Mayilkulam)",
-  "பொன்னங்குலம் (Ponnangkulam)",
-  "மற்றவை (Other)",
-];
+export const KULAM_OPTIONS = ALL_KURUMBAR_KULAM_OPTIONS;
 
 export const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"];
 
