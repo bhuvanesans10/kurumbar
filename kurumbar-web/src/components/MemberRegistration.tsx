@@ -9,6 +9,8 @@ import {
   BLOOD_GROUPS,
 } from "@/data/mockData";
 import { findKuladeivamSuggestionsForKulam } from "@/data/kulamData";
+import DateOfBirthPicker from "@/components/DateOfBirthPicker";
+import { calculateAgeFromIso, formatDobDisplay } from "@/lib/dobUtils";
 import {
   UserCheck,
   CheckCircle2,
@@ -139,6 +141,7 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
 
   // Card flip state in preview
   const [showCardBack, setShowCardBack] = useState<boolean>(false);
+  const [dobResetKey, setDobResetKey] = useState<number>(0);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [issuedDateLabel] = useState<string>(() =>
     new Date().toLocaleDateString("en-IN", {
@@ -368,12 +371,11 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
       }
       if (!formData.dob) {
         nextErrors.dob = isTa
-          ? "பிறந்த தேதியை உள்ளிடவும்"
-          : "Please select Date of Birth";
+          ? "பிறந்த நாள், மாதம் மற்றும் ஆண்டை முழுமையாகத் தேர்ந்தெடுக்கவும்"
+          : "Please select complete Date of Birth (Day, Month, and Year)";
       } else {
-        const birthYear = new Date(formData.dob).getFullYear();
-        const currentYear = new Date().getFullYear();
-        if (currentYear - birthYear < 18) {
+        const exactAge = calculateAgeFromIso(formData.dob);
+        if (exactAge === null || exactAge < 18) {
           nextErrors.dob = isTa
             ? "உறுப்பினர் வயது குறைந்தது 18 அல்லது அதற்கு மேல் இருக்க வேண்டும்"
             : "Member age must be 18 years or older";
@@ -520,6 +522,7 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
     setSubmitError(null);
     setServerMember(null);
     setShowCardBack(false);
+    setDobResetKey((prev) => prev + 1);
   };
 
   const handleNext = async () => {
@@ -937,24 +940,13 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-[#1E293B] uppercase mb-1.5">
-                    பிறந்த தேதி (Date of Birth) *
-                  </label>
-                  <input
-                    type="date"
-                    value={formData.dob}
-                    onChange={(e) => updateField("dob", e.target.value)}
-                    className={`w-full px-4 py-2.5 rounded-xl border outline-hidden font-medium text-sm ${
-                      errors.dob ? "border-red-500 bg-red-50/30" : "border-[#E2E8F0] focus:border-[#15803D]"
-                    }`}
-                  />
-                  {errors.dob && (
-                    <p className="text-[11px] font-bold text-red-600 mt-1 flex items-center gap-1">
-                      <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {errors.dob}
-                    </p>
-                  )}
-                </div>
+                <DateOfBirthPicker
+                  key={dobResetKey}
+                  value={formData.dob}
+                  onChange={(iso) => updateField("dob", iso)}
+                  lang={lang}
+                  error={errors.dob}
+                />
 
                 <div>
                   <label className="block text-xs font-bold text-[#1E293B] uppercase mb-1.5">
@@ -1479,7 +1471,7 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
                           <div className="grid grid-cols-2 gap-2">
                             <div>
                               <span className="text-white/60 text-[10px] block">பிறந்த தேதி (DOB)</span>
-                              <span className="font-semibold text-white">{formData.dob}</span>
+                              <span className="font-semibold text-white">{formatDobDisplay(formData.dob)}</span>
                             </div>
                             <div>
                               <span className="text-white/60 text-[10px] block">இரத்த வகை (Blood)</span>
