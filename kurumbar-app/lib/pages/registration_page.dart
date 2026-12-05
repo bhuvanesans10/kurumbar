@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:kurumbar/backend/api/otp_api_service.dart';
 import 'package:kurumbar/backend/providers/app_locale_provider.dart';
 import 'package:kurumbar/backend/providers/auth_provider.dart';
 import 'package:kurumbar/backend/api/protected_routes_api_service.dart';
@@ -7,7 +10,10 @@ import 'package:kurumbar/data/kulam_data.dart';
 import 'package:kurumbar/utils/design_system.dart';
 
 class RegistrationPage extends StatefulWidget {
-  const RegistrationPage({super.key});
+  const RegistrationPage({super.key, this.otpService, this.apiService});
+
+  final OtpApiService? otpService;
+  final ProtectedRoutesApiService? apiService;
 
   @override
   State<RegistrationPage> createState() => _RegistrationPageState();
@@ -18,12 +24,41 @@ class _RegistrationPageState extends State<RegistrationPage> {
   final _nameTaCtrl = TextEditingController();
   final _nameEnCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
+  final _otpCtrl = TextEditingController();
   final _addressCtrl = TextEditingController();
   final _pincodeCtrl = TextEditingController();
   final _kuladeivamCtrl = TextEditingController();
+
+  late final OtpApiService _otpService;
+  late final bool _ownsOtpService;
+  late final ProtectedRoutesApiService _apiService;
+  late final bool _ownsApiService;
+
+  String _selectedGender = 'MALE';
   String _selectedDistrict = 'ஈரோடு (Erode)';
   String _selectedKulam = kAllKurumbarKulamOptions.first;
   String _selectedBlood = 'O+';
+
+  bool _otpSent = false;
+  bool _otpVerified = false;
+  bool _isSendingOtp = false;
+  bool _isVerifyingOtp = false;
+  bool _isSubmitting = false;
+  String? _sandboxOtp;
+  String? _challengeToken;
+  String? _verificationToken;
+  String _deliveryMode = 'SANDBOX';
+  int _resendSeconds = 0;
+  Timer? _resendTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _ownsOtpService = widget.otpService == null;
+    _otpService = widget.otpService ?? OtpApiService();
+    _ownsApiService = widget.apiService == null;
+    _apiService = widget.apiService ?? ProtectedRoutesApiService();
+  }
 
   final List<String> _districts = [
     'அரியலூர் (Ariyalur)',
@@ -69,13 +104,143 @@ class _RegistrationPageState extends State<RegistrationPage> {
 
   @override
   void dispose() {
+    _resendTimer?.cancel();
     _nameTaCtrl.dispose();
     _nameEnCtrl.dispose();
     _phoneCtrl.dispose();
+    _otpCtrl.dispose();
     _addressCtrl.dispose();
     _pincodeCtrl.dispose();
     _kuladeivamCtrl.dispose();
+    if (_ownsOtpService) {
+      _otpService.dispose();
+    }
+    if (_ownsApiService) {
+      _apiService.dispose();
+    }
     super.dispose();
+  }
+
+  void _startResendCooldown(int seconds) {
+    _resendTimer?.cancel();
+    setState(() => _resendSeconds = seconds > 0 ? seconds : 30);
+    _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_resendSeconds <= 1) {
+        timer.cancel();
+        setState(() => _resendSeconds = 0);
+      } else {
+        setState(() => _resendSeconds -= 1);
+      }
+    });
+  }
+
+  Future<void> _handleSendOtp(bool isTa) async {
+    if (_isSendingOtp) return;
+    final phone = _phoneCtrl.text.trim();
+    if (!RegExp(r'^[6-9]\d{9}$').hasMatch(phone)) {
+      _showError(
+        isTa
+            ? 'சரியான 10 இலக்க இந்திய கைபேசி எண்ணை உள்ளிடவும் (எ.கா: 9876543210)'
+            : 'Please enter a valid 10-digit Indian mobile number (e.g. 9876543210)',
+      );
+      return;
+    }
+
+    setState(() => _isSendingOtp = true);
+    try {
+      final result = await _otpService.sendOtp(
+        mobile: phone,
+        purpose: 'REGISTRATION',
+      );
+      if (!mounted) return;
+      if (!result.success) {
+        _showError(result.message);
+        return;
+      }
+
+      setState(() {
+        _otpSent = true;
+        _otpVerified = false;
+        _verificationToken = null;
+        _deliveryMode = result.deliveryMode;
+        _sandboxOtp = result.devOtp;
+        _challengeToken = result.challengeToken;
+        _otpCtrl.clear();
+      });
+      _startResendCooldown(result.resendAfterSeconds);
+      _showSuccess(
+        result.deliveryMode == 'SMS'
+            ? (isTa
+                  ? '+91 $phone எண்ணிற்கு 6 இலக்க SMS OTP அனுப்பப்பட்டது'
+                  : '6-digit SMS OTP sent to +91 $phone')
+            : (isTa
+                  ? 'OTP சோதனை குறியீடு உருவாக்கப்பட்டது'
+                  : 'OTP generated via verification API (Sandbox mode)'),
+      );
+    } catch (_) {
+      _showError(
+        isTa
+            ? 'OTP சர்வரை அணுக முடியவில்லை. மீண்டும் முயற்சிக்கவும்.'
+            : 'Unable to reach the OTP server. Please try again.',
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isSendingOtp = false);
+      }
+    }
+  }
+
+  Future<void> _handleVerifyOtp(bool isTa) async {
+    if (_isVerifyingOtp) return;
+    final phone = _phoneCtrl.text.trim();
+    final otp = _otpCtrl.text.trim();
+    if (!RegExp(r'^\d{6}$').hasMatch(otp)) {
+      _showError(
+        isTa
+            ? '6 இலக்க OTP குறியீட்டை உள்ளிடவும்'
+            : 'Please enter the 6-digit OTP code',
+      );
+      return;
+    }
+
+    setState(() => _isVerifyingOtp = true);
+    try {
+      final result = await _otpService.verifyOtp(
+        mobile: phone,
+        otp: otp,
+        challengeToken: _challengeToken,
+      );
+      if (!mounted) return;
+      if (!result.verified) {
+        _showError(result.message);
+        return;
+      }
+
+      setState(() {
+        _otpVerified = true;
+        _verificationToken = result.verificationToken;
+        _sandboxOtp = null;
+      });
+      _showSuccess(
+        isTa
+            ? 'கைபேசி எண் வெற்றிகரமாக சரிபார்க்கப்பட்டது!'
+            : 'Mobile number verified successfully!',
+      );
+    } catch (_) {
+      _showError(
+        isTa
+            ? 'OTP சரிபார்க்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.'
+            : 'Unable to verify OTP. Please try again.',
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isVerifyingOtp = false);
+      }
+    }
   }
 
   bool _validateStep(int step, bool isTa) {
@@ -100,8 +265,16 @@ class _RegistrationPageState extends State<RegistrationPage> {
       if (!RegExp(r'^[6-9]\d{9}$').hasMatch(phone)) {
         _showError(
           isTa
-              ? 'சரியான 10 இலக்க இந்திய கைபேசி எண்ணை உள்ளிடவும் (எ.கா: 9443212345)'
+              ? 'சரியான 10 இலக்க இந்திய கைபேசி எண்ணை உள்ளிடவும் (எ.கா: 9876543210)'
               : 'Please enter a valid 10-digit Indian mobile number',
+        );
+        return false;
+      }
+      if (!_otpVerified) {
+        _showError(
+          isTa
+              ? 'தொடர கைபேசி எண்ணை OTP மூலம் சரிபார்க்கவும்'
+              : 'Please verify your mobile number with OTP before continuing',
         );
         return false;
       }
@@ -137,6 +310,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
   }
 
   void _showError(String message) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
@@ -146,21 +320,37 @@ class _RegistrationPageState extends State<RegistrationPage> {
     );
   }
 
-  Future<void> _finishRegistration(bool isTa) async {
-    if (!_validateStep(2, isTa)) return;
+  void _showSuccess(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: KurumbarDesignSystem.primaryGreen,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
 
-    String membershipId = 'TN04M${100000 + DateTime.now().millisecond}';
+  Future<void> _finishRegistration(bool isTa) async {
+    if (_isSubmitting || !_validateStep(2, isTa)) return;
+
+    setState(() => _isSubmitting = true);
+    String membershipId =
+        'TN04${_selectedGender == 'FEMALE' ? 'F' : 'M'}${100000 + DateTime.now().millisecond}';
+
     try {
-      final apiService = ProtectedRoutesApiService();
-      final res = await apiService.makeRequest(
+      final res = await _apiService.makeRequest(
         path: '/members',
         method: 'POST',
+        headers: _verificationToken != null
+            ? {'X-Otp-Verification-Token': _verificationToken!}
+            : null,
         body: {
           'nameTa': _nameTaCtrl.text.trim(),
           'nameEn': _nameEnCtrl.text.trim(),
           'mobile': _phoneCtrl.text.trim(),
-          'gender': 'MALE',
-          'district': _selectedDistrict.split(' ')[0],
+          'gender': _selectedGender,
+          'district': _selectedDistrict,
           'address': _addressCtrl.text.trim(),
           'pincode': _pincodeCtrl.text.trim(),
           'kulam': _selectedKulam.split('(')[0].trim(),
@@ -169,14 +359,35 @@ class _RegistrationPageState extends State<RegistrationPage> {
           'bloodGroup': _selectedBlood,
         },
       );
-      if (res.isSuccess && res.data is Map<String, dynamic>) {
-        final data = res.data as Map<String, dynamic>;
+
+      if (!mounted) return;
+
+      if (!res.isSuccess) {
+        _showError(
+          res.message ??
+              (res.statusCode == 409
+                  ? (isTa
+                        ? 'இந்த கைபேசி எண் ஏற்கனவே உறுப்பினராகப் பதிவு செய்யப்பட்டுள்ளது.'
+                        : 'A member with this mobile number is already registered.')
+                  : (isTa
+                        ? 'உறுப்பினர் பதிவில் பிழை ஏற்பட்டது. விவரங்களைச் சரிபார்க்கவும்.'
+                        : 'Registration failed. Please verify your details.')),
+        );
+        return;
+      }
+
+      if (res.data is Map) {
+        final data = Map<String, dynamic>.from(res.data as Map);
         if (data['membershipId'] != null) {
           membershipId = data['membershipId'].toString();
         }
       }
     } catch (_) {
-      // Graceful offline fallback
+      // Backend server unreachable (offline mode): continue with local preview ID
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
     }
 
     if (!mounted) return;
@@ -194,15 +405,10 @@ class _RegistrationPageState extends State<RegistrationPage> {
       'id': membershipId,
     });
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          isTa
-              ? 'உறுப்பினர் பதிவு வெற்றிகரமாக முடிந்தது! டிஜிட்டல் அட்டை உருவாக்கப்பட்டது.'
-              : 'Registration completed! Digital ID Card generated.',
-        ),
-        backgroundColor: KurumbarDesignSystem.primaryGreen,
-      ),
+    _showSuccess(
+      isTa
+          ? 'உறுப்பினர் பதிவு வெற்றிகரமாக முடிந்தது! டிஜிட்டல் அட்டை உருவாக்கப்பட்டது.'
+          : 'Registration completed! Digital ID Card generated.',
     );
     Navigator.of(context).pop();
   }
@@ -242,15 +448,266 @@ class _RegistrationPageState extends State<RegistrationPage> {
 
             // Form Content based on Step
             if (_step == 0) ...[
-              _buildField('பெயர் (தமிழ்)', _nameTaCtrl, 'எ.கா: சு. புவனேசன்'),
-              _buildField('Name (English)', _nameEnCtrl, 'e.g: S. Bhuvanesan'),
-              _buildField(
-                'தொலைபேசி எண்',
-                _phoneCtrl,
-                '9443212345',
-                keyboardType: TextInputType.phone,
+              _buildField('பெயர் (தமிழ்)', _nameTaCtrl, 'எ.கா: கே. செந்தில்குமார்'),
+              _buildField('Name (English)', _nameEnCtrl, 'e.g: K. Senthilkumar'),
+              Text(
+                isTa ? 'தொலைபேசி எண் & OTP சரிபார்ப்பு' : 'Mobile Number & OTP Verification',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13,
+                  color: KurumbarDesignSystem.textPrimary,
+                ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _phoneCtrl,
+                      keyboardType: TextInputType.phone,
+                      maxLength: 10,
+                      onChanged: (_) {
+                        if (_otpSent || _otpVerified) {
+                          _resendTimer?.cancel();
+                          setState(() {
+                            _otpSent = false;
+                            _otpVerified = false;
+                            _sandboxOtp = null;
+                            _challengeToken = null;
+                            _verificationToken = null;
+                            _resendSeconds = 0;
+                            _otpCtrl.clear();
+                          });
+                        }
+                      },
+                      decoration: _inputDecor(hint: '9876543210').copyWith(
+                        counterText: '',
+                        prefixText: '+91 ',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  if (_otpVerified)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: KurumbarDesignSystem.primaryGreenLight,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: KurumbarDesignSystem.primaryGreen,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.verified,
+                            size: 16,
+                            color: KurumbarDesignSystem.primaryGreen,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            isTa ? 'சரிபார்க்கப்பட்டது' : 'Verified',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: KurumbarDesignSystem.primaryDark,
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: KurumbarDesignSystem.primaryGreen,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 14,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      onPressed: (_isSendingOtp || _resendSeconds > 0)
+                          ? null
+                          : () => _handleSendOtp(isTa),
+                      child: _isSendingOtp
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : Text(
+                              _resendSeconds > 0
+                                  ? '${_resendSeconds}s'
+                                  : (_otpSent
+                                        ? (isTa ? 'மீண்டும்' : 'Resend')
+                                        : (isTa ? 'OTP அனுப்புக' : 'Send OTP')),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                    ),
+                ],
+              ),
+              if (_otpSent && !_otpVerified) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: KurumbarDesignSystem.primaryGreenLight,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: KurumbarDesignSystem.primaryGreen.withValues(
+                        alpha: 0.35,
+                      ),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (_sandboxOtp != null && _deliveryMode == 'SANDBOX')
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF9C3),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: const Color(0xFFFACC15)),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  isTa
+                                      ? 'API சோதனை OTP: $_sandboxOtp'
+                                      : 'API Sandbox OTP: $_sandboxOtp',
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: KurumbarDesignSystem.primaryDark,
+                                  ),
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: () {
+                                  setState(() => _otpCtrl.text = _sandboxOtp!);
+                                },
+                                child: Text(
+                                  isTa ? 'நிரப்புக' : 'Auto-fill',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: KurumbarDesignSystem.primaryGreen,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _otpCtrl,
+                              keyboardType: TextInputType.number,
+                              maxLength: 6,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 4,
+                              ),
+                              decoration: _inputDecor(
+                                hint: '6-digit OTP',
+                              ).copyWith(counterText: ''),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: KurumbarDesignSystem.primaryDark,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 14,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            onPressed: _isVerifyingOtp
+                                ? null
+                                : () => _handleVerifyOtp(isTa),
+                            child: _isVerifyingOtp
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : Text(
+                                    isTa ? 'சரிபார்க்க' : 'Verify',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
+              Text(
+                isTa ? 'பாலினம் (Gender)' : 'Gender',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13,
+                  color: KurumbarDesignSystem.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(
+                    child: ChoiceChip(
+                      label: Text(isTa ? 'ஆண் (Male)' : 'Male'),
+                      selected: _selectedGender == 'MALE',
+                      selectedColor: KurumbarDesignSystem.primaryGreenLight,
+                      onSelected: (_) =>
+                          setState(() => _selectedGender = 'MALE'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ChoiceChip(
+                      label: Text(isTa ? 'பெண் (Female)' : 'Female'),
+                      selected: _selectedGender == 'FEMALE',
+                      selectedColor: KurumbarDesignSystem.primaryGreenLight,
+                      onSelected: (_) =>
+                          setState(() => _selectedGender = 'FEMALE'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
               const Text(
                 'இரத்த வகை (Blood Group)',
                 style: TextStyle(
@@ -488,23 +945,34 @@ class _RegistrationPageState extends State<RegistrationPage> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    onPressed: () {
-                      if (!_validateStep(_step, isTa)) return;
-                      if (_step < 2) {
-                        setState(() => _step++);
-                      } else {
-                        _finishRegistration(isTa);
-                      }
-                    },
-                    child: Text(
-                      _step == 2
-                          ? (isTa ? 'பதிவை முடிக்க' : 'Complete & Generate ID')
-                          : (isTa ? 'அடுத்த படி' : 'Next Step'),
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                      ),
-                    ),
+                    onPressed: _isSubmitting
+                        ? null
+                        : () {
+                            if (!_validateStep(_step, isTa)) return;
+                            if (_step < 2) {
+                              setState(() => _step++);
+                            } else {
+                              _finishRegistration(isTa);
+                            }
+                          },
+                    child: _isSubmitting
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : Text(
+                            _step == 2
+                                ? (isTa ? 'பதிவை முடிக்க' : 'Complete & Generate ID')
+                                : (isTa ? 'அடுத்த படி' : 'Next Step'),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                            ),
+                          ),
                   ),
                 ),
               ],

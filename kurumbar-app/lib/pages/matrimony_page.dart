@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:kurumbar/backend/providers/app_locale_provider.dart';
 import 'package:kurumbar/backend/api/protected_routes_api_service.dart';
 import 'package:kurumbar/utils/design_system.dart';
+import 'package:kurumbar/utils/image_resolver.dart';
 
 class MatrimonyPage extends StatefulWidget {
   const MatrimonyPage({super.key});
@@ -96,10 +97,12 @@ class _MatrimonyPageState extends State<MatrimonyPage> {
               'kulam': item['kulam'] ?? '',
               'district': item['district'] ?? '',
               'salary': item['income'] ?? '',
-              'image': item['photoUrl'] ??
-                  (item['gender'] == 'FEMALE'
-                      ? 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=400'
-                      : 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&q=80&w=400'),
+              'image': resolveCommunityImagePath(
+                item['photoUrl']?.toString(),
+                fallbackAsset: item['gender'] == 'FEMALE'
+                    ? 'assets/images/realistic/bride_priyadarshini.jpg'
+                    : 'assets/images/realistic/groom_karthikeyan.jpg',
+              ),
             };
             if (item['gender'] == 'FEMALE') {
               liveBrides.add(mapped);
@@ -237,9 +240,12 @@ class _MatrimonyPageState extends State<MatrimonyPage> {
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(12),
                               image: DecorationImage(
-                                image: p['image'].toString().startsWith('http')
-                                    ? NetworkImage(p['image']) as ImageProvider
-                                    : AssetImage(p['image']) as ImageProvider,
+                                image: buildCommunityImageProvider(
+                                  p['image']?.toString(),
+                                  fallbackAsset: _selectedTab == 1
+                                      ? 'assets/images/realistic/bride_priyadarshini.jpg'
+                                      : 'assets/images/realistic/groom_karthikeyan.jpg',
+                                ),
                                 fit: BoxFit.cover,
                               ),
                             ),

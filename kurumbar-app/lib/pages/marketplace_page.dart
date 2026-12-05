@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:kurumbar/backend/providers/app_locale_provider.dart';
 import 'package:kurumbar/backend/api/protected_routes_api_service.dart';
 import 'package:kurumbar/utils/design_system.dart';
+import 'package:kurumbar/utils/image_resolver.dart';
 
 class MarketplacePage extends StatefulWidget {
   const MarketplacePage({super.key});
@@ -90,8 +91,10 @@ class _MarketplacePageState extends State<MarketplacePage> {
                       ? 'கைத்தறி (Handloom)'
                       : 'இயற்கை உணவு',
               'rating': '5.0 ★',
-              'image': m['imageUrl'] ??
-                  'https://images.unsplash.com/photo-1584100936595-c0654b55a2e2?auto=format&fit=crop&q=80&w=400',
+              'image': resolveCommunityImagePath(
+                m['imageUrl']?.toString(),
+                fallbackAsset: 'assets/images/realistic/wool_kambli.jpg',
+              ),
             };
           }).toList();
           if (mounted) {
@@ -251,9 +254,10 @@ class _MarketplacePageState extends State<MarketplacePage> {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12),
                   image: DecorationImage(
-                    image: p['image'].toString().startsWith('http')
-                        ? NetworkImage(p['image']) as ImageProvider
-                        : AssetImage(p['image']) as ImageProvider,
+                    image: buildCommunityImageProvider(
+                      p['image']?.toString(),
+                      fallbackAsset: 'assets/images/realistic/wool_kambli.jpg',
+                    ),
                     fit: BoxFit.cover,
                   ),
                 ),

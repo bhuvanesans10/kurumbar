@@ -1,96 +1,166 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:kurumbar/backend/api/otp_api_service.dart';
 import 'package:kurumbar/backend/providers/app_locale_provider.dart';
 import 'package:kurumbar/backend/providers/auth_provider.dart';
 import 'package:kurumbar/pages/kulam_directory_page.dart';
+import 'package:kurumbar/pages/registration_page.dart';
 import 'package:kurumbar/utils/design_system.dart';
 
 class LoginPage extends StatefulWidget {
   final VoidCallback? onRegisterTapped;
+  final OtpApiService? otpApiService;
 
-  const LoginPage({super.key, this.onRegisterTapped});
+  const LoginPage({super.key, this.onRegisterTapped, this.otpApiService});
 
   @override
   State<LoginPage> createState() => _LoginPageState();
 }
 
 class _LoginPageState extends State<LoginPage> {
-  final TextEditingController _phoneController = TextEditingController(
-    text: "9443212345",
-  );
+  final TextEditingController _phoneController = TextEditingController();
   final TextEditingController _otpController = TextEditingController();
+  late final OtpApiService _otpService;
+  late final bool _ownsOtpService;
+
   bool _otpSent = false;
   bool _isLoading = false;
+  String? _sandboxOtp;
+  String? _challengeToken;
+  String _deliveryMode = 'SANDBOX';
+  int _resendSeconds = 0;
+  Timer? _resendTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _ownsOtpService = widget.otpApiService == null;
+    _otpService = widget.otpApiService ?? OtpApiService();
+  }
 
   @override
   void dispose() {
+    _resendTimer?.cancel();
     _phoneController.dispose();
     _otpController.dispose();
+    if (_ownsOtpService) {
+      _otpService.dispose();
+    }
     super.dispose();
   }
 
-  void _handleSendOtp(bool isTa) {
-    final phone = _phoneController.text.trim();
-    if (!RegExp(r'^[6-9]\d{9}$').hasMatch(phone)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            isTa
-                ? 'சரியான 10 இலக்க இந்திய கைபேசி எண்ணை உள்ளிடவும் (எ.கா: 9443212345)'
-                : 'Please enter a valid 10-digit Indian mobile number (e.g. 9443212345)',
-          ),
-          backgroundColor: Colors.red.shade700,
-        ),
-      );
-      return;
-    }
-    setState(() {
-      _isLoading = true;
-    });
-    Future.delayed(const Duration(milliseconds: 600), () {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-          _otpSent = true;
-          _otpController.text = "8942"; // Auto-fill demo OTP
-        });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              isTa
-                  ? 'சரிபார்ப்புக் குறியீடு (OTP: 8942) அனுப்பப்பட்டது'
-                  : 'Verification code (OTP: 8942) sent successfully',
-            ),
-            backgroundColor: KurumbarDesignSystem.primaryGreen,
-          ),
-        );
+  void _startResendCooldown(int seconds) {
+    _resendTimer?.cancel();
+    setState(() => _resendSeconds = seconds);
+    _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_resendSeconds <= 1) {
+        timer.cancel();
+        setState(() => _resendSeconds = 0);
+      } else {
+        setState(() => _resendSeconds -= 1);
       }
     });
   }
 
-  void _handleVerifyOtp(bool isTa) {
-    final otp = _otpController.text.trim();
-    if (otp.length != 4) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            isTa
-                ? '4 இலக்க OTP குறியீட்டை உள்ளிடவும் (டெமோ: 8942)'
-                : 'Please enter a 4-digit OTP code (Demo: 8942)',
-          ),
-          backgroundColor: Colors.red.shade700,
-        ),
+  void _showSnack(String message, {bool isError = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError
+            ? Colors.red.shade700
+            : KurumbarDesignSystem.primaryGreen,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  Future<void> _handleSendOtp(bool isTa) async {
+    if (_isLoading) return;
+    final phone = _phoneController.text.trim();
+    if (!RegExp(r'^[6-9]\d{9}$').hasMatch(phone)) {
+      _showSnack(
+        isTa
+            ? 'சரியான 10 இலக்க இந்திய கைபேசி எண்ணை உள்ளிடவும் (எ.கா: 9876543210)'
+            : 'Please enter a valid 10-digit Indian mobile number (e.g. 9876543210)',
+        isError: true,
       );
       return;
     }
+
     setState(() => _isLoading = true);
-    Future.delayed(const Duration(milliseconds: 500), () {
-      if (mounted) {
-        context.read<AuthProvider>().login(
-          phone: '+91 ${_phoneController.text.trim()}',
-        );
-      }
+    final result = await _otpService.sendOtp(mobile: phone, purpose: 'LOGIN');
+    if (!mounted) return;
+
+    setState(() => _isLoading = false);
+
+    if (!result.success) {
+      _showSnack(result.message, isError: true);
+      return;
+    }
+
+    setState(() {
+      _otpSent = true;
+      _deliveryMode = result.deliveryMode;
+      _sandboxOtp = result.devOtp;
+      _challengeToken = result.challengeToken;
+      _otpController.clear();
     });
+    _startResendCooldown(result.resendAfterSeconds);
+
+    _showSnack(
+      result.deliveryMode == 'SMS'
+          ? (isTa
+              ? '+91 $phone எண்ணிற்கு 6 இலக்க SMS OTP அனுப்பப்பட்டது'
+              : 'A 6-digit OTP has been sent via SMS to +91 $phone')
+          : (isTa
+              ? 'OTP சர்வரில் உருவாக்கப்பட்டது. கீழே உள்ள 6 இலக்க குறியீட்டை உள்ளிடவும்.'
+              : '6-digit OTP generated by API server. Enter it below to sign in.'),
+    );
+  }
+
+  Future<void> _handleVerifyOtp(bool isTa) async {
+    if (_isLoading) return;
+    final phone = _phoneController.text.trim();
+    final otp = _otpController.text.trim();
+    if (!RegExp(r'^\d{6}$').hasMatch(otp)) {
+      _showSnack(
+        isTa
+            ? 'சரியான 6 இலக்க OTP குறியீட்டை உள்ளிடவும்'
+            : 'Please enter the valid 6-digit OTP code',
+        isError: true,
+      );
+      return;
+    }
+
+    setState(() => _isLoading = true);
+    final result = await _otpService.verifyOtp(
+      mobile: phone,
+      otp: otp,
+      challengeToken: _challengeToken,
+    );
+    if (!mounted) return;
+
+    setState(() => _isLoading = false);
+
+    if (!result.verified) {
+      _showSnack(result.message, isError: true);
+      return;
+    }
+
+    final authProvider = context.read<AuthProvider>();
+    if (result.member != null) {
+      authProvider.hydrateFromApiMember(result.member!);
+    } else {
+      authProvider.login(phone: '+91 $phone');
+    }
   }
 
   @override
@@ -224,8 +294,8 @@ class _LoginPageState extends State<LoginPage> {
                     const SizedBox(height: 4),
                     Text(
                       isTa
-                          ? 'உங்கள் தொலைபேசி எண்ணை உள்ளிட்டு OTP பெறவும்'
-                          : 'Enter mobile number to receive verification code',
+                          ? 'உங்கள் தொலைபேசி எண்ணை உள்ளிட்டு 6 இலக்க OTP பெறவும்'
+                          : 'Enter your mobile number to receive a 6-digit OTP',
                       style: const TextStyle(
                         fontSize: 13,
                         color: KurumbarDesignSystem.textSecondary,
@@ -247,6 +317,19 @@ class _LoginPageState extends State<LoginPage> {
                       controller: _phoneController,
                       keyboardType: TextInputType.phone,
                       maxLength: 10,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      onChanged: (_) {
+                        if (_otpSent) {
+                          _resendTimer?.cancel();
+                          setState(() {
+                            _otpSent = false;
+                            _sandboxOtp = null;
+                            _challengeToken = null;
+                            _resendSeconds = 0;
+                            _otpController.clear();
+                          });
+                        }
+                      },
                       decoration: InputDecoration(
                         counterText: '',
                         prefixIcon: const Padding(
@@ -263,7 +346,7 @@ class _LoginPageState extends State<LoginPage> {
                             ),
                           ),
                         ),
-                        hintText: '94432 12345',
+                        hintText: '9876543210',
                         filled: true,
                         fillColor: KurumbarDesignSystem.background,
                         contentPadding: const EdgeInsets.symmetric(
@@ -288,30 +371,122 @@ class _LoginPageState extends State<LoginPage> {
 
                     if (_otpSent) ...[
                       const SizedBox(height: 16),
-                      Text(
-                        isTa
-                            ? 'சரிபார்ப்புக் குறியீடு (OTP)'
-                            : 'Verification Code (OTP)',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: KurumbarDesignSystem.textPrimary,
+                      if (_sandboxOtp != null && _deliveryMode == 'SANDBOX') ...[
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF9C3),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFFFACC15)),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      isTa
+                                          ? 'API சோதனை OTP குறியீடு:'
+                                          : 'API Sandbox OTP Code:',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: Color(0xFF854D0E),
+                                      ),
+                                    ),
+                                    Text(
+                                      _sandboxOtp!,
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w900,
+                                        letterSpacing: 3,
+                                        color: KurumbarDesignSystem.primaryDark,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: () {
+                                  setState(() {
+                                    _otpController.text = _sandboxOtp!;
+                                  });
+                                },
+                                child: Text(
+                                  isTa ? 'தானாக நிரப்புக' : 'Auto-fill',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: KurumbarDesignSystem.primaryGreen,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
+                        const SizedBox(height: 12),
+                      ],
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              isTa
+                                  ? '6 இலக்க OTP குறியீடு'
+                                  : '6-Digit Verification Code',
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: KurumbarDesignSystem.textPrimary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          if (_resendSeconds > 0)
+                            Text(
+                              isTa
+                                  ? 'மீண்டும்: $_resendSeconds விநாடி'
+                                  : 'Resend in ${_resendSeconds}s',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                color: KurumbarDesignSystem.textSecondary,
+                              ),
+                            )
+                          else
+                            GestureDetector(
+                              onTap: _isLoading ? null : () => _handleSendOtp(isTa),
+                              child: Text(
+                                isTa ? 'மீண்டும் OTP அனுப்புக' : 'Resend OTP',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: KurumbarDesignSystem.primaryGreen,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                       const SizedBox(height: 6),
                       TextField(
                         controller: _otpController,
                         keyboardType: TextInputType.number,
-                        maxLength: 4,
+                        maxLength: 6,
+                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.bold,
-                          letterSpacing: 8,
+                          letterSpacing: 6,
                         ),
                         decoration: InputDecoration(
                           counterText: '',
-                          hintText: '• • • •',
+                          hintText: '• • • • • •',
                           filled: true,
                           fillColor: KurumbarDesignSystem.background,
                           contentPadding: const EdgeInsets.symmetric(
@@ -412,7 +587,7 @@ class _LoginPageState extends State<LoginPage> {
                         ),
                         onPressed: () {
                           context.read<AuthProvider>().login(
-                            phone: '+91 94432 12345',
+                            phone: '+91 98765 43210',
                           );
                         },
                       ),
@@ -477,8 +652,10 @@ class _LoginPageState extends State<LoginPage> {
                     onTap:
                         widget.onRegisterTapped ??
                         () {
-                          context.read<AuthProvider>().login(
-                            phone: '+91 94432 12345',
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const RegistrationPage(),
+                            ),
                           );
                         },
                     child: Text(

@@ -9,12 +9,16 @@ void main() {
       authProvider = AuthProvider(initialAuth: false);
     });
 
-    test('initial state is unauthenticated so login screen displays on first launch', () {
-      expect(authProvider.isAuthenticated, isFalse);
-      expect(authProvider.member['id'], equals('KB-2026-8942'));
-      expect(authProvider.member['phone'], equals('+91 94432 12345'));
-      expect(authProvider.member['isVerified'], isTrue);
-    });
+    test(
+      'initial state is unauthenticated and uses neutral sample member profile',
+      () {
+        expect(authProvider.isAuthenticated, isFalse);
+        expect(authProvider.member['id'], equals('KB-2026-8942'));
+        expect(authProvider.member['nameEn'], equals('K. Senthilkumar'));
+        expect(authProvider.member['phone'], equals('+91 98765 43210'));
+        expect(authProvider.member['isVerified'], isTrue);
+      },
+    );
 
     test('login updates authentication state and phone number', () {
       expect(authProvider.isAuthenticated, isFalse);
@@ -23,6 +27,35 @@ void main() {
       expect(authProvider.isAuthenticated, isTrue);
       expect(authProvider.member['phone'], equals('+91 98765 43210'));
       expect(authProvider.member['nameEn'], equals('Muthusamy'));
+    });
+
+    test('hydrateFromApiMember populates member fields and normalizes photoUrl', () {
+      authProvider.hydrateFromApiMember({
+        'membershipId': 'TNERM482910',
+        'nameEn': 'M. Karthikeyan',
+        'nameTa': 'மு. கார்த்திகேயன்',
+        'mobile': '9843210987',
+        'kulam': 'அரச குலம்',
+        'kuladeivam': 'மகாலட்சுமி சாமி — பூச்சியூர்',
+        'district': 'ஈரோடு (Erode)',
+        'address': '12, Gandhi Nagar',
+        'pincode': '638001',
+        'photoUrl': '/images/realistic/groom_karthikeyan.jpg',
+      });
+
+      expect(authProvider.isAuthenticated, isTrue);
+      expect(authProvider.member['id'], equals('TNERM482910'));
+      expect(authProvider.member['nameEn'], equals('M. Karthikeyan'));
+      expect(authProvider.member['nameTa'], equals('மு. கார்த்திகேயன்'));
+      expect(authProvider.member['phone'], equals('+91 9843210987'));
+      expect(
+        authProvider.member['avatarUrl'],
+        equals('assets/images/realistic/groom_karthikeyan.jpg'),
+      );
+      expect(
+        authProvider.member['address'],
+        equals('12, Gandhi Nagar - 638001'),
+      );
     });
 
     test('logout clears authentication state', () {
