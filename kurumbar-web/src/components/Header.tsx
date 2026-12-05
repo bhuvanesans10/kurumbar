@@ -56,7 +56,7 @@ export default function Header({ lang, setLang }: HeaderProps) {
   }[lang];
 
   return (
-    <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-[#E2E8F0] shadow-xs">
+    <header className="sticky top-0 z-50 w-full overflow-x-clip bg-white/95 backdrop-blur-md border-b border-[#E2E8F0] shadow-xs">
       {/* Top micro-bar for official helpline & quick verification */}
       <div className="bg-[#14532D] text-white text-xs py-1.5 px-3 sm:px-6 lg:px-8 flex justify-between items-center gap-2">
         <div className="flex items-center gap-2 min-w-0">
@@ -70,7 +70,7 @@ export default function Header({ lang, setLang }: HeaderProps) {
         <div className="flex items-center gap-2.5 sm:gap-4 shrink-0">
           <Link
             href="/#verify"
-            className="hidden xs:flex items-center gap-1.5 text-white/90 hover:text-[#FACC15] transition-colors font-medium text-[11px] sm:text-xs"
+            className="hidden sm:flex items-center gap-1.5 text-white/90 hover:text-[#FACC15] transition-colors font-medium text-[11px] sm:text-xs whitespace-nowrap"
           >
             <ShieldCheck className="w-3.5 h-3.5 text-[#FACC15]" />
             <span>{t.verifyId}</span>
@@ -89,11 +89,11 @@ export default function Header({ lang, setLang }: HeaderProps) {
       </div>
 
       {/* Main navigation */}
-      <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-18 sm:h-20 gap-3">
+      <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6">
+        <div className="flex items-center justify-between h-16 sm:h-20 gap-2 xl:gap-3 min-w-0">
           {/* Logo & Brand Identity */}
-          <Link href="/" className="flex items-center gap-2.5 sm:gap-3 group shrink-0">
-            <div className="relative w-10 h-10 sm:w-11 sm:h-11 rounded-xl overflow-hidden shadow-xs border border-[#15803D]/20 bg-[#FAFAF5] p-1 flex items-center justify-center transition-transform group-hover:scale-105 shrink-0">
+          <Link href="/" className="flex items-center gap-2 sm:gap-2.5 group shrink-0">
+            <div className="relative w-9 h-9 sm:w-10 sm:h-10 2xl:w-11 2xl:h-11 rounded-xl overflow-hidden shadow-xs border border-[#15803D]/20 bg-[#FAFAF5] p-1 flex items-center justify-center transition-transform group-hover:scale-105 shrink-0">
               <Image
                 src="/brand/logo.png"
                 alt="Kurumbar Logo"
@@ -104,89 +104,92 @@ export default function Header({ lang, setLang }: HeaderProps) {
               />
             </div>
             <div className="shrink-0">
-              <div className="flex items-center gap-1.5 sm:gap-2">
-                <span className="text-xl sm:text-2xl font-black text-[#14532D] tracking-tight">
+              <div className="flex items-center gap-1.5">
+                <span className="text-lg sm:text-xl 2xl:text-2xl font-black text-[#14532D] tracking-tight">
                   KURUMBAR
                 </span>
-                <span className="bg-[#FACC15] text-[#14532D] text-[10px] sm:text-[11px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full uppercase tracking-wider shadow-xs shrink-0">
+                <span className="hidden sm:inline-block xl:hidden 2xl:inline-block bg-[#FACC15] text-[#14532D] text-[10px] sm:text-[11px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full uppercase tracking-wider shadow-xs shrink-0">
                   குறும்பர்
                 </span>
               </div>
-              <p className="hidden min-[1600px]:block text-[11px] text-[#475569] font-medium tracking-wide">
+              <p className="hidden 2xl:block text-[11px] text-[#475569] font-medium tracking-wide">
                 அதிகாரப்பூர்வ சமூக இணையதளம் • www.kurumbar.org
               </p>
-              <p className="hidden sm:block min-[1600px]:hidden text-[10px] text-[#475569] font-medium tracking-wide">
+              <p className="hidden sm:block xl:hidden text-[10px] text-[#475569] font-medium tracking-wide">
                 அதிகாரப்பூர்வ தளம்
               </p>
             </div>
           </Link>
 
-          {/* Desktop Navigation Links (Visible on xl: 1200px+) */}
-          <nav className="hidden xl:flex items-center gap-1 2xl:gap-1.5 shrink-0">
+          {/* Desktop Navigation Links (overflow-safe across 1280px–1920px+) */}
+          <nav className="hidden xl:flex items-center justify-center gap-0.5 2xl:gap-1.5 min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <Link
               href="/#home"
-              className="px-2 py-1.5 text-xs 2xl:text-[13px] font-bold text-[#1E293B] hover:text-[#15803D] hover:bg-[#DCFCE7]/50 rounded-lg transition-colors whitespace-nowrap"
+              className="px-1.5 2xl:px-2.5 py-1.5 text-[11px] 2xl:text-[13px] font-bold text-[#1E293B] hover:text-[#15803D] hover:bg-[#DCFCE7]/50 rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               {t.home}
             </Link>
             <Link
               href="/#about"
-              className="px-2 py-1.5 text-xs 2xl:text-[13px] font-bold text-[#1E293B] hover:text-[#15803D] hover:bg-[#DCFCE7]/50 rounded-lg transition-colors whitespace-nowrap"
+              className="px-1.5 2xl:px-2.5 py-1.5 text-[11px] 2xl:text-[13px] font-bold text-[#1E293B] hover:text-[#15803D] hover:bg-[#DCFCE7]/50 rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               {t.about}
             </Link>
             <Link
               href="/#kulam"
-              className="px-2 py-1.5 text-xs 2xl:text-[13px] font-bold text-[#15803D] bg-[#DCFCE7]/50 hover:bg-[#DCFCE7] rounded-lg transition-colors whitespace-nowrap"
+              className="px-1.5 2xl:px-2.5 py-1.5 text-[11px] 2xl:text-[13px] font-bold text-[#15803D] bg-[#DCFCE7]/50 hover:bg-[#DCFCE7] rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               {t.kulam}
             </Link>
             <Link
               href="/#matrimony"
-              className="px-2 py-1.5 text-xs 2xl:text-[13px] font-bold text-[#1E293B] hover:text-[#15803D] hover:bg-[#DCFCE7]/50 rounded-lg transition-colors whitespace-nowrap"
+              className="px-1.5 2xl:px-2.5 py-1.5 text-[11px] 2xl:text-[13px] font-bold text-[#1E293B] hover:text-[#15803D] hover:bg-[#DCFCE7]/50 rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               {t.matrimony}
             </Link>
             <Link
               href="/#marketplace"
-              className="px-2 py-1.5 text-xs 2xl:text-[13px] font-bold text-[#1E293B] hover:text-[#15803D] hover:bg-[#DCFCE7]/50 rounded-lg transition-colors whitespace-nowrap"
+              className="px-1.5 2xl:px-2.5 py-1.5 text-[11px] 2xl:text-[13px] font-bold text-[#1E293B] hover:text-[#15803D] hover:bg-[#DCFCE7]/50 rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               {t.marketplace}
             </Link>
             <Link
               href="/#jobs"
-              className="px-2 py-1.5 text-xs 2xl:text-[13px] font-bold text-[#1E293B] hover:text-[#15803D] hover:bg-[#DCFCE7]/50 rounded-lg transition-colors whitespace-nowrap"
+              className="px-1.5 2xl:px-2.5 py-1.5 text-[11px] 2xl:text-[13px] font-bold text-[#1E293B] hover:text-[#15803D] hover:bg-[#DCFCE7]/50 rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               {t.jobs}
             </Link>
             <Link
               href="/#news"
-              className="px-2 py-1.5 text-xs 2xl:text-[13px] font-bold text-[#1E293B] hover:text-[#15803D] hover:bg-[#DCFCE7]/50 rounded-lg transition-colors whitespace-nowrap"
+              className="px-1.5 2xl:px-2.5 py-1.5 text-[11px] 2xl:text-[13px] font-bold text-[#1E293B] hover:text-[#15803D] hover:bg-[#DCFCE7]/50 rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               {t.news}
             </Link>
             <Link
               href="/#gallery"
-              className="px-2 py-1.5 text-xs 2xl:text-[13px] font-bold text-[#1E293B] hover:text-[#15803D] hover:bg-[#DCFCE7]/50 rounded-lg transition-colors whitespace-nowrap"
+              className="px-1.5 2xl:px-2.5 py-1.5 text-[11px] 2xl:text-[13px] font-bold text-[#1E293B] hover:text-[#15803D] hover:bg-[#DCFCE7]/50 rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               {t.gallery}
             </Link>
             <Link
               href="/#contact"
-              className="px-2 py-1.5 text-xs 2xl:text-[13px] font-bold text-[#1E293B] hover:text-[#15803D] hover:bg-[#DCFCE7]/50 rounded-lg transition-colors whitespace-nowrap"
+              className="px-1.5 2xl:px-2.5 py-1.5 text-[11px] 2xl:text-[13px] font-bold text-[#1E293B] hover:text-[#15803D] hover:bg-[#DCFCE7]/50 rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               {t.contact}
             </Link>
           </nav>
 
-          {/* Action CTA Button (Visible on xl: 1200px+) */}
+          {/* Action CTA Button (Visible on xl: 1280px+) */}
           <div className="hidden xl:flex items-center shrink-0">
             <Link
               href="/#register"
-              className="inline-flex items-center gap-2 bg-[#15803D] hover:bg-[#14532D] text-white px-4 2xl:px-5 py-2.5 rounded-xl font-bold text-xs 2xl:text-sm shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5 whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 2xl:gap-2 bg-[#15803D] hover:bg-[#14532D] text-white px-3 2xl:px-5 py-2 2xl:py-2.5 rounded-xl font-bold text-xs 2xl:text-sm shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5 whitespace-nowrap"
             >
-              <UserCheck className="w-4 h-4 text-[#FACC15]" />
-              <span>{t.ctaRegister}</span>
+              <UserCheck className="w-4 h-4 text-[#FACC15] shrink-0" />
+              <span className="hidden 2xl:inline">{t.ctaRegister}</span>
+              <span className="2xl:hidden">
+                {lang === "ta" ? "பதிவு செய்க" : "Register"}
+              </span>
             </Link>
           </div>
 
