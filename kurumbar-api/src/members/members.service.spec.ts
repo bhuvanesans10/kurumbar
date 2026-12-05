@@ -5,17 +5,27 @@ import { ConflictException, NotFoundException } from "@nestjs/common";
 import { Gender, MemberStatus } from "src/prisma/generated/enums";
 import { CreateMemberDto } from "./dto/create-member.dto";
 
+interface PrismaMemberMock {
+  member: {
+    findUnique: jest.Mock;
+    findMany: jest.Mock;
+    count: jest.Mock;
+    create: jest.Mock;
+    update: jest.Mock;
+  };
+}
+
 describe("MembersService", () => {
   let service: MembersService;
-  let prismaMock: any;
+  let prismaMock: PrismaMemberMock;
   let module: TestingModule;
 
   const mockMember = {
     id: "clrk1234567890",
     membershipId: "TN04M0001042",
-    nameTa: "எஸ். புவனேசன்",
-    nameEn: "S. Bhuvanesan",
-    mobile: "9443212345",
+    nameTa: "கே. செந்தில்குமார்",
+    nameEn: "K. Senthilkumar",
+    mobile: "9876543210",
     gender: Gender.MALE,
     dob: "1998-08-14",
     bloodGroup: "O+",
@@ -86,13 +96,28 @@ describe("MembersService", () => {
       const id = service.generateMembershipId("Erode", Gender.FEMALE);
       expect(id).toMatch(/^TNER[F]\d{6}$/);
     });
+
+    it("should handle Tamil-only district names cleanly", () => {
+      const id = service.generateMembershipId("ஈரோடு", Gender.MALE);
+      expect(id).toMatch(/^TNER[M]\d{6}$/);
+    });
+
+    it("should extract English prefix from bilingual district names", () => {
+      const id = service.generateMembershipId("சேலம் (Salem)", Gender.MALE);
+      expect(id).toMatch(/^TNSA[M]\d{6}$/);
+    });
+
+    it("should fall back to TN prefix for unrecognized non-letter district values", () => {
+      const id = service.generateMembershipId("---", Gender.OTHER);
+      expect(id).toMatch(/^TNTN[O]\d{6}$/);
+    });
   });
 
   describe("create", () => {
     const createDto: CreateMemberDto = {
-      nameTa: "எஸ். புவனேசன்",
-      nameEn: "S. Bhuvanesan",
-      mobile: "9443212345",
+      nameTa: "கே. செந்தில்குமார்",
+      nameEn: "K. Senthilkumar",
+      mobile: "9876543210",
       gender: Gender.MALE,
       district: "Salem",
       address: "142/3, Bharathi Nagar",
@@ -107,7 +132,7 @@ describe("MembersService", () => {
       const result = await service.create(createDto);
 
       expect(prismaMock.member.findUnique).toHaveBeenCalledWith({
-        where: { mobile: "9443212345" },
+        where: { mobile: "9876543210" },
       });
       expect(prismaMock.member.create).toHaveBeenCalled();
       expect(result).toEqual(mockMember);
@@ -172,7 +197,7 @@ describe("MembersService", () => {
       await service.findAll({
         status: MemberStatus.PENDING,
         district: "Salem",
-        search: "Bhuvanesan",
+        search: "Senthilkumar",
       });
 
       expect(prismaMock.member.findMany).toHaveBeenCalledWith(
@@ -218,6 +243,26 @@ describe("MembersService", () => {
       prismaMock.member.findUnique.mockResolvedValue(null);
 
       await expect(service.findByMembershipId("INVALID-ID")).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+  });
+
+  describe("findByMobile", () => {
+    it("should return member when mobile exists", async () => {
+      prismaMock.member.findUnique.mockResolvedValue(mockMember);
+
+      const result = await service.findByMobile(" 9876543210 ");
+      expect(prismaMock.member.findUnique).toHaveBeenCalledWith({
+        where: { mobile: "9876543210" },
+      });
+      expect(result).toEqual(mockMember);
+    });
+
+    it("should throw NotFoundException when mobile is not found", async () => {
+      prismaMock.member.findUnique.mockResolvedValue(null);
+
+      await expect(service.findByMobile("9999999999")).rejects.toThrow(
         NotFoundException,
       );
     });

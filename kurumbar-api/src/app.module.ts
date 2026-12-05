@@ -9,6 +9,7 @@ import { MatrimonyModule } from "./matrimony/matrimony.module";
 import { MarketModule } from "./market/market.module";
 import { JobsModule } from "./jobs/jobs.module";
 import { NewsModule } from "./news/news.module";
+import { OtpModule } from "./otp/otp.module";
 import { ShutdownObserver } from "./util/middlewares/shutdown-observer";
 
 @Module({
@@ -18,6 +19,7 @@ import { ShutdownObserver } from "./util/middlewares/shutdown-observer";
     PrismaModule,
     HealthModule,
     MembersModule,
+    OtpModule,
     MatrimonyModule,
     MarketModule,
     JobsModule,

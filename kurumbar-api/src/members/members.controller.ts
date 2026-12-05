@@ -43,6 +43,15 @@ export class MembersController {
     return this.membersService.findByMembershipId(membershipId);
   }
 
+  @Get("by-mobile/:mobile")
+  @Public()
+  @ApiOperation({
+    summary: "Lookup member details by registered mobile number",
+  })
+  async findByMobile(@Param("mobile") mobile: string) {
+    return this.membersService.findByMobile(mobile);
+  }
+
   @Get(":id")
   @Public()
   @ApiOperation({ summary: "Get member details by database ID" })
