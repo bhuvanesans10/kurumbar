@@ -1,0 +1,354 @@
+import type { MatrimonyBiodataProfile } from './matrimonyBiodata'
+
+const TOKEN_STORAGE_KEY = 'kurumbar_admin_jwt'
+
+export function getApiBaseUrl(): string {
+  const configured = (import.meta.env.VITE_API_URL as string | undefined)?.trim()
+  return (configured || 'http://localhost:3005/api').replace(/\/+$/, '')
+}
+
+export function getStoredAdminToken(): string | null {
+  try {
+    return sessionStorage.getItem(TOKEN_STORAGE_KEY)
+  } catch {
+    return null
+  }
+}
+
+export function setStoredAdminToken(token: string | null): void {
+  try {
+    if (token) {
+      sessionStorage.setItem(TOKEN_STORAGE_KEY, token)
+    } else {
+      sessionStorage.removeItem(TOKEN_STORAGE_KEY)
+    }
+  } catch {
+    // Ignore storage quota / sandbox restrictions
+  }
+}
+
+export class AdminUnauthorizedError extends Error {
+  constructor(message = 'Session expired. Please sign in again.') {
+    super(message)
+    this.name = 'AdminUnauthorizedError'
+  }
+}
+
+export interface AdminUserInfo {
+  id: string
+  email: string
+  name: string
+  role: 'SUPER_ADMIN' | 'MODERATOR'
+}
+
+export interface AdminLoginResponse {
+  accessToken: string
+  expiresInSeconds: number
+  admin: AdminUserInfo
+}
+
+export interface DashboardStatsResponse {
+  members: { total: number; pending: number; approved: number }
+  matrimony: { total: number; pending: number; approved: number }
+  market: { total: number; active: number }
+  jobs: { total: number; active: number }
+  news: { total: number; published: number }
+  contact: { total: number; open: number }
+}
+
+export interface ApiMemberRecord {
+  id: string
+  membershipId: string
+  nameTa: string
+  nameEn: string
+  gender: 'MALE' | 'FEMALE' | 'OTHER'
+  mobile: string
+  district: string
+  constituency?: string | null
+  kulam: string
+  kuladeivam?: string | null
+  aadhaarMasked?: string | null
+  status: 'PENDING' | 'APPROVED' | 'REJECTED'
+  photoUrl?: string | null
+  createdAt: string
+}
+
+export interface ApiMarketRecord {
+  id: string
+  titleTa: string
+  titleEn: string
+  category: string
+  price: number
+  unit?: string | null
+  sellerName: string
+  sellerPhone: string
+  sellerDistrict: string
+  location?: string | null
+  isVerified: boolean
+  status: 'ACTIVE' | 'SOLD' | 'ARCHIVED'
+  createdAt: string
+}
+
+export interface ApiJobRecord {
+  id: string
+  titleTa: string
+  titleEn: string
+  company: string
+  location: string
+  district: string
+  jobType: string
+  salaryRange?: string | null
+  experience?: string | null
+  contactPhone?: string | null
+  contactEmail?: string | null
+  status: 'ACTIVE' | 'CLOSED'
+  createdAt: string
+}
+
+export interface ApiNewsRecord {
+  id: string
+  titleTa: string
+  titleEn?: string | null
+  category: 'FESTIVAL' | 'SCHOLARSHIP' | 'MEETING' | 'WELFARE' | 'GENERAL'
+  summaryTa: string
+  summaryEn?: string | null
+  content?: string | null
+  imageUrl?: string | null
+  eventDate?: string | null
+  eventLocation?: string | null
+  isPublished: boolean
+  createdAt: string
+}
+
+export interface ApiContactEnquiryRecord {
+  id: string
+  name: string
+  mobile: string
+  district: string
+  subject: string
+  message: string
+  status: 'NEW' | 'IN_PROGRESS' | 'RESOLVED'
+  createdAt: string
+}
+
+export interface PaginatedResponse<T> {
+  items: T[]
+  total: number
+  page: number
+  limit: number
+  totalPages: number
+}
+
+async function apiRequest<T>(
+  path: string,
+  options: RequestInit = {},
+  requireAuth = true,
+): Promise<T> {
+  const token = getStoredAdminToken()
+  const headers = new Headers(options.headers)
+  if (!headers.has('Content-Type') && options.body) {
+    headers.set('Content-Type', 'application/json')
+  }
+  if (requireAuth && token) {
+    headers.set('Authorization', `Bearer ${token}`)
+  }
+
+  const res = await fetch(`${getApiBaseUrl()}${path}`, {
+    ...options,
+    headers,
+  })
+
+  if (res.status === 401) {
+    if (requireAuth) {
+      setStoredAdminToken(null)
+    }
+    const errBody = (await res.json().catch(() => ({}))) as { message?: string | string[] }
+    const msg = Array.isArray(errBody.message)
+      ? errBody.message.join(', ')
+      : errBody.message || 'Authentication failed. Please sign in again.'
+    throw new AdminUnauthorizedError(msg)
+  }
+
+  if (!res.ok) {
+    const errBody = (await res.json().catch(() => ({}))) as { message?: string | string[] }
+    const msg = Array.isArray(errBody.message)
+      ? errBody.message.join(', ')
+      : errBody.message || `Request failed with HTTP ${res.status}`
+    throw new Error(msg)
+  }
+
+  return (await res.json()) as T
+}
+
+export async function loginAdmin(
+  email: string,
+  password: string,
+): Promise<AdminLoginResponse> {
+  const result = await apiRequest<AdminLoginResponse>(
+    '/auth/admin/login',
+    {
+      method: 'POST',
+      body: JSON.stringify({ email: email.trim(), password }),
+    },
+    false,
+  )
+  setStoredAdminToken(result.accessToken)
+  return result
+}
+
+export async function fetchCurrentAdmin(): Promise<{ type: string; user: AdminUserInfo }> {
+  return apiRequest<{ type: string; user: AdminUserInfo }>('/auth/me')
+}
+
+export async function fetchDashboardStats(): Promise<DashboardStatsResponse> {
+  return apiRequest<DashboardStatsResponse>('/stats')
+}
+
+export async function fetchMembers(): Promise<PaginatedResponse<ApiMemberRecord>> {
+  return apiRequest<PaginatedResponse<ApiMemberRecord>>('/members?limit=100')
+}
+
+export async function updateMemberStatus(
+  id: string,
+  status: 'APPROVED' | 'REJECTED',
+): Promise<ApiMemberRecord> {
+  return apiRequest<ApiMemberRecord>(`/members/${encodeURIComponent(id)}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  })
+}
+
+export async function deleteMember(id: string): Promise<{ deleted: boolean; id: string }> {
+  return apiRequest<{ deleted: boolean; id: string }>(`/members/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  })
+}
+
+export async function fetchMatrimonyAll(): Promise<PaginatedResponse<MatrimonyBiodataProfile>> {
+  return apiRequest<PaginatedResponse<MatrimonyBiodataProfile>>(
+    '/matrimony?includeAll=true&limit=100',
+  )
+}
+
+export async function fetchMatrimonyDetail(id: string): Promise<MatrimonyBiodataProfile> {
+  return apiRequest<MatrimonyBiodataProfile>(`/matrimony/${encodeURIComponent(id)}`)
+}
+
+export async function updateMatrimonyStatus(
+  id: string,
+  status: 'APPROVED' | 'REJECTED',
+): Promise<MatrimonyBiodataProfile> {
+  return apiRequest<MatrimonyBiodataProfile>(`/matrimony/${encodeURIComponent(id)}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  })
+}
+
+export async function deleteMatrimony(id: string): Promise<{ deleted: boolean; id: string }> {
+  return apiRequest<{ deleted: boolean; id: string }>(`/matrimony/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  })
+}
+
+export async function fetchMarketAll(): Promise<PaginatedResponse<ApiMarketRecord>> {
+  return apiRequest<PaginatedResponse<ApiMarketRecord>>('/market?includeAll=true&limit=100')
+}
+
+export async function updateMarketStatus(
+  id: string,
+  status: 'ACTIVE' | 'SOLD' | 'ARCHIVED',
+): Promise<ApiMarketRecord> {
+  return apiRequest<ApiMarketRecord>(`/market/${encodeURIComponent(id)}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  })
+}
+
+export async function deleteMarket(id: string): Promise<{ deleted: boolean; id: string }> {
+  return apiRequest<{ deleted: boolean; id: string }>(`/market/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  })
+}
+
+export async function fetchJobsAll(): Promise<PaginatedResponse<ApiJobRecord>> {
+  return apiRequest<PaginatedResponse<ApiJobRecord>>('/jobs?includeAll=true&limit=100')
+}
+
+export async function updateJobStatus(
+  id: string,
+  status: 'ACTIVE' | 'CLOSED',
+): Promise<ApiJobRecord> {
+  return apiRequest<ApiJobRecord>(`/jobs/${encodeURIComponent(id)}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  })
+}
+
+export async function deleteJob(id: string): Promise<{ deleted: boolean; id: string }> {
+  return apiRequest<{ deleted: boolean; id: string }>(`/jobs/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  })
+}
+
+export async function fetchNewsAll(): Promise<PaginatedResponse<ApiNewsRecord>> {
+  return apiRequest<PaginatedResponse<ApiNewsRecord>>('/news?includeAll=true&limit=100')
+}
+
+export async function createNews(payload: {
+  titleTa: string
+  titleEn?: string
+  category: ApiNewsRecord['category']
+  summaryTa: string
+  summaryEn?: string
+  content?: string
+  eventDate?: string
+  eventLocation?: string
+  isPublished?: boolean
+}): Promise<ApiNewsRecord> {
+  return apiRequest<ApiNewsRecord>('/news', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function updateNews(
+  id: string,
+  payload: Partial<{
+    titleTa: string
+    titleEn: string
+    category: ApiNewsRecord['category']
+    summaryTa: string
+    summaryEn: string
+    content: string
+    eventDate: string
+    eventLocation: string
+    isPublished: boolean
+  }>,
+): Promise<ApiNewsRecord> {
+  return apiRequest<ApiNewsRecord>(`/news/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function deleteNews(id: string): Promise<{ deleted: boolean; id: string }> {
+  return apiRequest<{ deleted: boolean; id: string }>(`/news/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  })
+}
+
+export async function fetchContactEnquiries(): Promise<
+  PaginatedResponse<ApiContactEnquiryRecord>
+> {
+  return apiRequest<PaginatedResponse<ApiContactEnquiryRecord>>('/contact?limit=100')
+}
+
+export async function updateEnquiryStatus(
+  id: string,
+  status: 'NEW' | 'IN_PROGRESS' | 'RESOLVED',
+): Promise<ApiContactEnquiryRecord> {
+  return apiRequest<ApiContactEnquiryRecord>(`/contact/${encodeURIComponent(id)}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  })
+}

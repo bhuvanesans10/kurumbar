@@ -1,17 +1,18 @@
-import React, { useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import {
   ShieldCheck,
   Users,
   Heart,
   Store,
   Bell,
+  Briefcase,
+  MessageSquare,
   LogOut,
   CheckCircle,
   XCircle,
   Search,
   Eye,
   EyeOff,
-  KeyRound,
   Mail,
   UserCheck,
   AlertTriangle,
@@ -21,6 +22,13 @@ import {
   PhoneCall,
   Calendar,
   X,
+  Trash2,
+  RefreshCw,
+  PlusCircle,
+  Check,
+  Clock,
+  Archive,
+  MapPin,
 } from 'lucide-react'
 import {
   formatTamilShortDate,
@@ -28,15 +36,40 @@ import {
   type MatrimonyBiodataProfile,
 } from './lib/matrimonyBiodata'
 import MatrimonyBiodataSheet from './components/MatrimonyBiodataSheet'
-
-// Demo Admin Credentials
-export const ADMIN_CREDENTIALS = {
-  email: 'admin@kurumbar.org',
-  password: 'Kurumbar@Admin2026',
-  pin: '198426',
-  name: 'முனைவர். மா. பெரியசாமி (Dr. M. Periyasamy)',
-  role: 'மாநில முதன்மை நிர்வாகி (State Super Administrator)',
-}
+import {
+  AdminUnauthorizedError,
+  createNews,
+  deleteJob,
+  deleteMarket,
+  deleteMatrimony,
+  deleteMember,
+  deleteNews,
+  fetchContactEnquiries,
+  fetchCurrentAdmin,
+  fetchDashboardStats,
+  fetchJobsAll,
+  fetchMarketAll,
+  fetchMatrimonyAll,
+  fetchMatrimonyDetail,
+  fetchMembers,
+  fetchNewsAll,
+  getStoredAdminToken,
+  loginAdmin,
+  setStoredAdminToken,
+  updateEnquiryStatus,
+  updateJobStatus,
+  updateMarketStatus,
+  updateMatrimonyStatus,
+  updateMemberStatus,
+  updateNews,
+  type AdminUserInfo,
+  type ApiContactEnquiryRecord,
+  type ApiJobRecord,
+  type ApiMarketRecord,
+  type ApiMemberRecord,
+  type ApiNewsRecord,
+  type DashboardStatsResponse,
+} from './lib/adminApi'
 
 export const TN_ADMIN_DISTRICTS = [
   'அரியலூர் (Ariyalur)',
@@ -80,492 +113,444 @@ export const TN_ADMIN_DISTRICTS = [
   'இதர மாவட்டம் (Other)',
 ]
 
-interface MemberApplication {
-  id: string
-  realDbId?: string
-  nameTa: string
-  nameEn: string
-  gender: 'M' | 'F'
-  phone: string
-  district: string
-  kulam: string
-  aadhaarMasked: string
-  appliedDate: string
-  status: 'PENDING' | 'APPROVED' | 'REJECTED'
-  avatar: string
+const MARKET_CATEGORY_LABELS: Record<string, string> = {
+  LIVESTOCK: 'கால்நடை (Livestock)',
+  WOOL_RUGS: 'கைத்தறி கம்பளி (Wool Rugs)',
+  HONEY: 'மலைத்தேன் (Forest Honey)',
+  MILLETS: 'சிறுதானியம் (Millets)',
+  HERBAL: 'மூலிகை (Herbal)',
+  HANDICRAFT: 'கைவினை (Handicraft)',
+  OTHER: 'இதர பொருட்கள் (Other)',
 }
 
-const INITIAL_APPLICATIONS: MemberApplication[] = [
-  {
-    id: 'TN04M0001042',
-    nameTa: 'கே. செந்தில்குமார்',
-    nameEn: 'K. Senthilkumar',
-    gender: 'M',
-    phone: '+91 98765 43210',
-    district: 'ஈரோடு (Erode)',
-    kulam: 'அத்தி குலம் (Athi Kulam)',
-    aadhaarMasked: 'XXXX-XXXX-8942',
-    appliedDate: '25 நவம்பர் 2026',
-    status: 'PENDING',
-    avatar: '/images/member_avatar.png',
-  },
-  {
-    id: 'TN01M0000843',
-    nameTa: 'மா. பெரியசாமி',
-    nameEn: 'M. Periyasamy',
-    gender: 'M',
-    phone: '+91 98421 54321',
-    district: 'சேலம் (Salem)',
-    kulam: 'செல்ல குலம் (Chella Kulam)',
-    aadhaarMasked: 'XXXX-XXXX-4512',
-    appliedDate: '24 நவம்பர் 2026',
-    status: 'PENDING',
-    avatar: '/images/member_avatar.png',
-  },
-  {
-    id: 'TN06W0000512',
-    nameTa: 'கா. வள்ளியம்மாள்',
-    nameEn: 'K. Valliammal',
-    gender: 'F',
-    phone: '+91 97890 12345',
-    district: 'கிருஷ்ணகிரி (Krishnagiri)',
-    kulam: 'முல்லை குலம் (Mullai Kulam)',
-    aadhaarMasked: 'XXXX-XXXX-7821',
-    appliedDate: '23 நவம்பர் 2026',
-    status: 'APPROVED',
-    avatar: '/images/member_avatar.png',
-  },
-  {
-    id: 'TN05M0000921',
-    nameTa: 'செ. சக்திவேல்',
-    nameEn: 'S. Sakthivel',
-    gender: 'M',
-    phone: '+91 94421 98765',
-    district: 'தருமபுரி (Dharmapuri)',
-    kulam: 'கண்ணங்குலம் (Kannankulam)',
-    aadhaarMasked: 'XXXX-XXXX-3190',
-    appliedDate: '22 நவம்பர் 2026',
-    status: 'PENDING',
-    avatar: '/images/member_avatar.png',
-  },
-  {
-    id: 'TN02W0000780',
-    nameTa: 'ரா. மீனாட்சி',
-    nameEn: 'R. Meenakshi',
-    gender: 'F',
-    phone: '+91 98940 56789',
-    district: 'கோயம்புத்தூர் (Coimbatore)',
-    kulam: 'சேரகுலம் (Cherakulam)',
-    aadhaarMasked: 'XXXX-XXXX-6543',
-    appliedDate: '21 நவம்பர் 2026',
-    status: 'APPROVED',
-    avatar: '/images/member_avatar.png',
-  },
-]
+const JOB_TYPE_LABELS: Record<string, string> = {
+  FULL_TIME: 'முழுநேரம் (Full-Time)',
+  PART_TIME: 'பகுதிநேரம் (Part-Time)',
+  GOVERNMENT: 'அரசுப் பணி (Government)',
+  APPRENTICESHIP: 'பயிற்சி (Apprenticeship)',
+  CONTRACT: 'ஒப்பந்தம் (Contract)',
+}
+
+const NEWS_CATEGORY_LABELS: Record<ApiNewsRecord['category'], string> = {
+  FESTIVAL: 'கோவில் திருவிழா (Festival)',
+  SCHOLARSHIP: 'கல்வி உதவித்தொகை (Scholarship)',
+  MEETING: 'சமுதாய மாநாடு (Meeting)',
+  WELFARE: 'நலத்திட்டம் (Welfare)',
+  GENERAL: 'பொது அறிவிப்பு (General)',
+}
+
+type AdminTab = 'members' | 'matrimony' | 'marketplace' | 'jobs' | 'broadcast' | 'contact'
 
 export default function App() {
   // Authentication State
+  const [isCheckingSession, setIsCheckingSession] = useState<boolean>(true)
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false)
-  const [adminUser, setAdminUser] = useState<{ name: string; role: string; email: string } | null>(null)
+  const [adminUser, setAdminUser] = useState<AdminUserInfo | null>(null)
 
   // Login Form State
   const [email, setEmail] = useState<string>('')
   const [password, setPassword] = useState<string>('')
   const [showPassword, setShowPassword] = useState<boolean>(false)
-  const [pin, setPin] = useState<string>('')
   const [loginError, setLoginError] = useState<string>('')
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
 
-  // Dashboard State
-  const [activeTab, setActiveTab] = useState<'members' | 'matrimony' | 'marketplace' | 'broadcast'>('members')
-  const [applications, setApplications] = useState<MemberApplication[]>(INITIAL_APPLICATIONS)
+  // Dashboard Data State
+  const [activeTab, setActiveTab] = useState<AdminTab>('members')
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false)
+  const [loadError, setLoadError] = useState<string>('')
+  const [stats, setStats] = useState<DashboardStatsResponse | null>(null)
+
+  const [members, setMembers] = useState<ApiMemberRecord[]>([])
   const [searchQuery, setSearchQuery] = useState<string>('')
   const [districtFilter, setDistrictFilter] = useState<string>('ALL')
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'>('ALL')
-  const [selectedApp, setSelectedApp] = useState<MemberApplication | null>(null)
+  const [selectedMember, setSelectedMember] = useState<ApiMemberRecord | null>(null)
 
-  // Matrimony & Marketplace Live Moderation State
-  const [matrimonyList, setMatrimonyList] = useState<MatrimonyBiodataProfile[]>([
-    {
-      id: 'KMP-M-105',
-      profileId: 'KMP-M-105',
-      nameTa: 'Dr. மனோஜ் V',
-      nameEn: 'Dr. Manoj V',
-      gender: 'MALE',
-      age: 27,
-      dob: '13.11.1998',
-      birthTime: '01:35 AM',
-      height: '5.6 ft',
-      education: 'MASTER IN PHYSIOTHERAPY (MPT)',
-      profession: 'OWN CLINIC AT NARASIMHANAICKENPALAYAM, COIMBATORE',
-      income: '1,00,000/-',
-      kulam: 'வேப்பங்குளம் (Veppankulam)',
-      subKulam: null,
-      kuladeivam: 'ஸ்ரீ வீரப்பத்திர சுவாமி',
-      raasi: 'சிம்மம்',
-      nakshatram: 'பூரம்',
-      lagnam: 'சிம்மம்',
-      dosham: 'இல்லை',
-      siblings: 'மூத்த சகோதரி',
-      district: 'கோயம்புத்தூர் (Coimbatore)',
-      city: 'கோயம்புத்தூர்',
-      fatherName: 'S. விவேகானந்தன்',
-      motherName: 'V. நிர்மலா',
-      contactPhone: '9865341289',
-      maskedPhone: '98653*****',
-      isPhoneVisible: false,
-      hasHoroscope: true,
-      photoUrl: '/images/realistic/groom_anandhakumar.jpg',
-      horoscopeDate: '12.10.2025',
-      horoscopeUrl: '/images/realistic/temple_heritage.jpg',
-      horoscopeFileName: 'manoj_jathagam.jpg',
-      rasiChart: ['', 'சனி', '', '', '', 'ல சந் செ ரா', '', 'சூ சு', 'பு', '', '', 'குரு கே'],
-      navamsamChart: ['', 'ரா', 'சூ குரு சனி', 'சு', '', 'ல', 'சந்', 'கே', '', 'பு செ', '', ''],
-      expectations: 'நல்ல குடும்ப பாங்கான பட்டதாரி மணமகள் தேவை.',
-      status: 'PENDING',
-      approvedAt: null,
-    },
-    {
-      id: 'KMP-M-101',
-      profileId: 'KMP-M-101',
-      nameTa: 'சு. ஆனந்தகுமார்',
-      nameEn: 'S. Anandhakumar',
-      gender: 'MALE',
-      age: 28,
-      dob: '14.05.1998',
-      birthTime: '06:45 AM',
-      height: '5.9 ft',
-      education: 'B.Tech Information Technology',
-      profession: 'Senior Software Engineer (TCS, Chennai)',
-      income: '1,15,000/-',
-      kulam: 'செல்ல குலம் (Chella Kulam)',
-      subKulam: 'பெரியான குலம்',
-      kuladeivam: 'ஸ்ரீ வீரப்பத்திர சுவாமி — அந்தியூர்',
-      raasi: 'ரிஷபம்',
-      nakshatram: 'ரோகிணி',
-      lagnam: 'மிதுனம்',
-      dosham: 'இல்லை',
-      siblings: 'ஒரு இளைய சகோதரி',
-      district: 'ஈரோடு (Erode)',
-      city: 'அந்தியூர்',
-      fatherName: 'கே. சுப்பிரமணியன்',
-      motherName: 'சு. சாந்தி',
-      contactPhone: '9443212345',
-      maskedPhone: '94432*****',
-      isPhoneVisible: true,
-      hasHoroscope: true,
-      photoUrl: '/images/realistic/groom_karthikeyan.jpg',
-      horoscopeDate: '15.10.2025',
-      horoscopeUrl: '/images/realistic/temple_heritage.jpg',
-      horoscopeFileName: 'anandhakumar_jathagam.jpg',
-      rasiChart: ['', 'சூ பு', 'சந் சு', 'ல', '', 'ரா', '', 'சனி', '', '', 'குரு', 'செ கே'],
-      navamsamChart: ['', 'குரு', 'ல சந்', '', 'சூ', '', 'பு', 'செ', 'சனி', '', 'ரா', 'சு கே'],
-      expectations: 'பட்டதாரி மணமகள் தேவை.',
-      status: 'APPROVED',
-      approvedAt: '2025-10-16T09:00:00Z',
-    },
-  ])
+  const [matrimonyList, setMatrimonyList] = useState<MatrimonyBiodataProfile[]>([])
   const [matrimonyStatusFilter, setMatrimonyStatusFilter] = useState<
     'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'
   >('ALL')
-  const [selectedMatrimony, setSelectedMatrimony] =
-    useState<MatrimonyBiodataProfile | null>(null)
-  const [matrimonyActionId, setMatrimonyActionId] = useState<string | null>(null)
+  const [selectedMatrimony, setSelectedMatrimony] = useState<MatrimonyBiodataProfile | null>(null)
+  const [loadingMatrimonyDetail, setLoadingMatrimonyDetail] = useState<boolean>(false)
+  const [busyActionId, setBusyActionId] = useState<string | null>(null)
 
-  const [marketList, setMarketList] = useState<Array<{
-    id: string
-    title: string
-    seller: string
-    district: string
-    price: string
-    category: string
-    status: string
-  }>>([
-    { id: '1', title: 'பாரம்பரிய தூய கம்பளிப் போர்வை (Pure Wool Kambli)', seller: 'மா. பெரியசாமி', district: 'சேலம்', price: '₹ 3,200', category: 'கைத்தறி', status: 'ACTIVE' },
-    { id: '2', title: 'செம்மறி ஆட்டுக்குட்டிகள் (Salem Native Sheep Flock)', seller: 'ஆர். பழனிசாமி', district: 'சேலம்', price: '₹ 8,500', category: 'கால்நடை', status: 'ACTIVE' },
-    { id: '3', title: 'இயற்கை மலைத்தேன் (Forest Organic Honey - 1kg)', seller: 'செ. சக்திவேல்', district: 'தருமபுரி', price: '₹ 650', category: 'இயற்கை உணவு', status: 'ACTIVE' },
-  ])
+  const [marketList, setMarketList] = useState<ApiMarketRecord[]>([])
+  const [jobsList, setJobsList] = useState<ApiJobRecord[]>([])
+  const [newsList, setNewsList] = useState<ApiNewsRecord[]>([])
+  const [enquiriesList, setEnquiriesList] = useState<ApiContactEnquiryRecord[]>([])
 
-  // Quick Notification Toast
-  const [toastMessage, setToastMessage] = useState<string>('')
+  // Create News Form State
+  const [showNewsForm, setShowNewsForm] = useState<boolean>(false)
+  const [newsForm, setNewsForm] = useState<{
+    titleTa: string
+    titleEn: string
+    category: ApiNewsRecord['category']
+    summaryTa: string
+    summaryEn: string
+    content: string
+    eventDate: string
+    eventLocation: string
+  }>({
+    titleTa: '',
+    titleEn: '',
+    category: 'GENERAL',
+    summaryTa: '',
+    summaryEn: '',
+    content: '',
+    eventDate: '',
+    eventLocation: '',
+  })
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg)
-    setTimeout(() => setToastMessage(''), 4000)
-  }
+  // Toast Notification
+  const [toast, setToast] = useState<{ message: string; isError?: boolean } | null>(null)
 
-  // Auto-fill demo credentials
-  const handleFillDemo = () => {
-    setEmail(ADMIN_CREDENTIALS.email)
-    setPassword(ADMIN_CREDENTIALS.password)
-    setPin(ADMIN_CREDENTIALS.pin)
-    setLoginError('')
-  }
+  const showToast = useCallback((message: string, isError = false) => {
+    setToast({ message, isError })
+    window.setTimeout(() => {
+      setToast((current) => (current?.message === message ? null : current))
+    }, 4500)
+  }, [])
 
-  // Handle Login Validation & Submit
-  const handleLogin = (e: React.FormEvent) => {
+  const handleSignOut = useCallback(
+    (reason?: string) => {
+      setStoredAdminToken(null)
+      setIsAuthenticated(false)
+      setAdminUser(null)
+      setStats(null)
+      setMembers([])
+      setMatrimonyList([])
+      setMarketList([])
+      setJobsList([])
+      setNewsList([])
+      setEnquiriesList([])
+      if (reason) {
+        showToast(reason, true)
+      }
+    },
+    [showToast],
+  )
+
+  const loadAllDashboardData = useCallback(async () => {
+    setIsRefreshing(true)
+    setLoadError('')
+    try {
+      const [
+        statsRes,
+        membersRes,
+        matrimonyRes,
+        marketRes,
+        jobsRes,
+        newsRes,
+        contactRes,
+      ] = await Promise.all([
+        fetchDashboardStats(),
+        fetchMembers(),
+        fetchMatrimonyAll(),
+        fetchMarketAll(),
+        fetchJobsAll(),
+        fetchNewsAll(),
+        fetchContactEnquiries(),
+      ])
+      setStats(statsRes)
+      setMembers(membersRes.items)
+      setMatrimonyList(matrimonyRes.items)
+      setMarketList(marketRes.items)
+      setJobsList(jobsRes.items)
+      setNewsList(newsRes.items)
+      setEnquiriesList(contactRes.items)
+    } catch (err) {
+      if (err instanceof AdminUnauthorizedError) {
+        handleSignOut('அமர்வு காலாவதியானது. மீண்டும் உள்நுழையவும் (Session expired).')
+      } else {
+        setLoadError(
+          err instanceof Error
+            ? err.message
+            : 'தரவுகளைப் பெற முடியவில்லை (Failed to load dashboard data).',
+        )
+      }
+    } finally {
+      setIsRefreshing(false)
+    }
+  }, [handleSignOut])
+
+  // Validate existing sessionStorage JWT on mount
+  useEffect(() => {
+    const restoreSession = async () => {
+      const token = getStoredAdminToken()
+      if (!token) {
+        setIsCheckingSession(false)
+        return
+      }
+      try {
+        const res = await fetchCurrentAdmin()
+        if (res.type === 'ADMIN' && res.user) {
+          setAdminUser(res.user)
+          setIsAuthenticated(true)
+        } else {
+          setStoredAdminToken(null)
+        }
+      } catch {
+        setStoredAdminToken(null)
+      } finally {
+        setIsCheckingSession(false)
+      }
+    }
+    void restoreSession()
+  }, [])
+
+  // Fetch all dashboard data whenever authenticated
+  useEffect(() => {
+    if (isAuthenticated) {
+      void loadAllDashboardData()
+    }
+  }, [isAuthenticated, loadAllDashboardData])
+
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoginError('')
 
     const trimmedEmail = email.trim()
-    const trimmedPass = password.trim()
-    const trimmedPin = pin.trim()
-
-    // Email validation
-    if (!trimmedEmail) {
-      setLoginError('மின்னஞ்சல் முகவரியை உள்ளிடவும் (Please enter admin email)')
+    if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setLoginError('சரியான மின்னஞ்சல் முகவரியை உள்ளிடவும் (Please enter a valid admin email)')
       return
     }
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-    if (!emailRegex.test(trimmedEmail)) {
-      setLoginError('சரியான மின்னஞ்சல் முகவரியை உள்ளிடவும் (Please enter a valid email address)')
-      return
-    }
-
-    // Password validation
-    if (!trimmedPass) {
-      setLoginError('கடவுச்சொல்லை உள்ளிடவும் (Please enter your password)')
-      return
-    }
-    if (trimmedPass.length < 8) {
-      setLoginError('கடவுச்சொல் குறைந்தபட்சம் 8 எழுத்துக்கள் இருக்க வேண்டும் (Password must be at least 8 characters)')
-      return
-    }
-
-    // 2FA PIN validation
-    if (!trimmedPin) {
-      setLoginError('பாதுகாப்பு குறியீட்டை உள்ளிடவும் (Please enter 6-digit Security PIN)')
-      return
-    }
-    if (trimmedPin.length !== 6 || !/^\d{6}$/.test(trimmedPin)) {
-      setLoginError('பாதுகாப்பு குறியீடு 6 இலக்க எண்களாக இருக்க வேண்டும் (Security PIN must be exactly 6 digits)')
+    if (!password || password.length < 8) {
+      setLoginError('கடவுச்சொல் குறைந்தது 8 எழுத்துக்கள் இருக்க வேண்டும் (Password must be at least 8 characters)')
       return
     }
 
     setIsSubmitting(true)
-
-    // Simulate verification
-    setTimeout(() => {
-      setIsSubmitting(false)
-      if (
-        trimmedEmail.toLowerCase() === ADMIN_CREDENTIALS.email.toLowerCase() &&
-        trimmedPass === ADMIN_CREDENTIALS.password &&
-        trimmedPin === ADMIN_CREDENTIALS.pin
-      ) {
-        setIsAuthenticated(true)
-        setAdminUser({
-          name: ADMIN_CREDENTIALS.name,
-          role: ADMIN_CREDENTIALS.role,
-          email: ADMIN_CREDENTIALS.email,
-        })
-        showToast('நிர்வாக பலகையில் வெற்றிகரமாக உள்நுழைந்துள்ளீர்கள்!')
-      } else {
-        setLoginError('தவறான மின்னஞ்சல், கடவுச்சொல் அல்லது பாதுகாப்பு குறியீடு! (Invalid credentials. Please use demo credentials.)')
-      }
-    }, 500)
-  }
-
-  // Fetch Live Member Applications from Server API
-  React.useEffect(() => {
-    const fetchLiveMembers = async () => {
-      try {
-        const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3005/api'
-        const res = await fetch(`${apiUrl}/members?limit=100`)
-        if (res.ok) {
-          const data = await res.json()
-          if (data.items && Array.isArray(data.items) && data.items.length > 0) {
-            const mapped: MemberApplication[] = data.items.map((m: any) => ({
-              id: m.membershipId || m.id,
-              realDbId: m.id,
-              nameTa: m.nameTa,
-              nameEn: m.nameEn,
-              gender: m.gender === 'FEMALE' ? 'F' : 'M',
-              phone: m.mobile,
-              district: m.district,
-              kulam: m.kulam,
-              aadhaarMasked: m.aadhaarMasked || 'XXXX-XXXX-8942',
-              appliedDate: new Date(m.createdAt).toLocaleDateString('ta-IN', {
-                day: 'numeric',
-                month: 'short',
-                year: 'numeric',
-              }),
-              status: m.status,
-              avatar: m.photoUrl || '/images/member_avatar.png',
-            }))
-            setApplications((prev) => {
-              const liveIds = new Set(mapped.map((x) => x.id))
-              const remaining = prev.filter((x) => !liveIds.has(x.id))
-              return [...mapped, ...remaining]
-            })
-          }
-        }
-      } catch (err) {
-        console.warn('Live API member sync failed, using local demo data:', err)
-      }
-    }
-    fetchLiveMembers()
-
-    // Fetch Live Matrimony Profiles (all statuses for moderation)
-    const fetchLiveMatrimony = async () => {
-      try {
-        const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3005/api'
-        const res = await fetch(`${apiUrl}/matrimony?includeAll=true&limit=100`)
-        if (res.ok) {
-          const data = (await res.json()) as { items?: MatrimonyBiodataProfile[] }
-          if (data.items && Array.isArray(data.items) && data.items.length > 0) {
-            setMatrimonyList(data.items)
-          }
-        }
-      } catch (err) {
-        console.warn('Live matrimony fetch fallback:', err)
-      }
-    }
-    void fetchLiveMatrimony()
-
-    // Fetch Live Marketplace Products
-    const fetchLiveMarket = async () => {
-      try {
-        const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3005/api'
-        const res = await fetch(`${apiUrl}/market?limit=50`)
-        if (res.ok) {
-          const data = await res.json()
-          if (data.items && Array.isArray(data.items) && data.items.length > 0) {
-            setMarketList(data.items.map((m: any) => ({
-              id: m.id,
-              title: m.titleTa,
-              seller: m.sellerName,
-              district: m.sellerDistrict,
-              price: `₹ ${m.price.toLocaleString('en-IN')}`,
-              category: m.category === 'LIVESTOCK' ? 'கால்நடை' : m.category === 'WOOL_RUGS' ? 'கைத்தறி' : 'இயற்கை உணவு',
-              status: m.status,
-            })))
-          }
-        }
-      } catch (err) {
-        console.warn('Live market fetch fallback:', err)
-      }
-    }
-    fetchLiveMarket()
-  }, [])
-
-  // Handle Application Approval/Rejection
-  const handleUpdateStatus = async (id: string, newStatus: 'APPROVED' | 'REJECTED') => {
-    const target = applications.find((a) => a.id === id)
-    const targetId = target?.realDbId || id
-
     try {
-      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3005/api'
-      await fetch(`${apiUrl}/members/${targetId}/status`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: newStatus }),
-      })
+      const result = await loginAdmin(trimmedEmail, password)
+      setAdminUser(result.admin)
+      setIsAuthenticated(true)
+      setPassword('')
+      showToast('நிர்வாக பலகையில் வெற்றிகரமாக உள்நுழைந்துள்ளீர்கள்!')
     } catch (err) {
-      console.warn('Backend status update failed, fallback to local state:', err)
-    }
-
-    setApplications((prev) =>
-      prev.map((app) => (app.id === id ? { ...app, status: newStatus } : app))
-    )
-    showToast(
-      newStatus === 'APPROVED'
-        ? `உறுப்பினர் ${id} விண்ணப்பம் அங்கீகரிக்கப்பட்டது! டிஜிட்டல் அட்டை வெளியிடப்பட்டது.`
-        : `விண்ணப்பம் ${id} மறுபரிசீலனைக்கு அனுப்பப்பட்டது.`
-    )
-    if (selectedApp?.id === id) {
-      setSelectedApp((prev) => (prev ? { ...prev, status: newStatus } : null))
+      setLoginError(
+        err instanceof Error
+          ? err.message
+          : 'உள்நுழைவு தோல்வியடைந்தது (Authentication failed).',
+      )
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
-  // Handle Matrimony Horoscope Approval / Rejection
-  const handleUpdateMatrimonyStatus = async (
-    profile: MatrimonyBiodataProfile,
-    newStatus: 'APPROVED' | 'REJECTED',
+  const runMutation = async (
+    actionKey: string,
+    fn: () => Promise<void>,
+    successMsg: string,
   ) => {
-    if (newStatus === 'APPROVED' && !profile.hasHoroscope) {
-      showToast('ஜாதகம் பதிவேற்றம் செய்யாத வரனை அங்கீகரிக்க முடியாது (Horoscope required).')
+    setBusyActionId(actionKey)
+    try {
+      await fn()
+      showToast(successMsg)
+      const latestStats = await fetchDashboardStats().catch(() => null)
+      if (latestStats) setStats(latestStats)
+    } catch (err) {
+      if (err instanceof AdminUnauthorizedError) {
+        handleSignOut('அமர்வு காலாவதியானது. மீண்டும் உள்நுழையவும்.')
+      } else {
+        showToast(
+          err instanceof Error ? err.message : 'செயல்பாடு தோல்வியடைந்தது (Action failed).',
+          true,
+        )
+      }
+    } finally {
+      setBusyActionId(null)
+    }
+  }
+
+  const handleMemberStatus = (member: ApiMemberRecord, status: 'APPROVED' | 'REJECTED') => {
+    void runMutation(
+      member.id,
+      async () => {
+        const updated = await updateMemberStatus(member.id, status)
+        setMembers((prev) => prev.map((m) => (m.id === member.id ? updated : m)))
+        if (selectedMember?.id === member.id) {
+          setSelectedMember(updated)
+        }
+      },
+      status === 'APPROVED'
+        ? `உறுப்பினர் ${member.membershipId} அங்கீகரிக்கப்பட்டது!`
+        : `உறுப்பினர் ${member.membershipId} நிராகரிக்கப்பட்டது.`,
+    )
+  }
+
+  const handleMemberDelete = (member: ApiMemberRecord) => {
+    if (!window.confirm(`உறுப்பினர் ${member.nameTa} (${member.membershipId}) பதிவை நிரந்தரமாக நீக்கவா?`)) {
       return
     }
-    setMatrimonyActionId(profile.id)
-    let updated: MatrimonyBiodataProfile | null = null
-    try {
-      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3005/api'
-      const res = await fetch(`${apiUrl}/matrimony/${encodeURIComponent(profile.id)}/status`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: newStatus }),
-      })
-      if (res.ok) {
-        updated = (await res.json()) as MatrimonyBiodataProfile
-      } else {
-        const errBody = (await res.json().catch(() => ({}))) as { message?: string }
-        if (errBody.message) {
-          showToast(errBody.message)
-          setMatrimonyActionId(null)
-          return
+    void runMutation(
+      member.id,
+      async () => {
+        await deleteMember(member.id)
+        setMembers((prev) => prev.filter((m) => m.id !== member.id))
+        if (selectedMember?.id === member.id) {
+          setSelectedMember(null)
         }
-      }
-    } catch (err) {
-      console.warn('Matrimony status update fallback:', err)
-    }
-
-    const finalProfile: MatrimonyBiodataProfile = updated || {
-      ...profile,
-      status: newStatus,
-      isPhoneVisible: newStatus === 'APPROVED' && profile.hasHoroscope,
-      approvedAt: newStatus === 'APPROVED' ? new Date().toISOString() : null,
-    }
-
-    setMatrimonyList((prev) =>
-      prev.map((item) => (item.id === profile.id ? finalProfile : item)),
+      },
+      `உறுப்பினர் ${member.membershipId} நீக்கப்பட்டது.`,
     )
-    if (selectedMatrimony?.id === profile.id) {
-      setSelectedMatrimony(finalProfile)
-    }
-    showToast(
-      newStatus === 'APPROVED'
-        ? `வரன் ${finalProfile.nameTa} (${finalProfile.profileId}) அங்கீகரிக்கப்பட்டது! கைபேசி எண் திறக்கப்பட்டது.`
-        : `வரன் ${finalProfile.nameTa} (${finalProfile.profileId}) நிராகரிக்கப்பட்டது.`,
-    )
-    setMatrimonyActionId(null)
   }
 
-  // Filtered Applications
-  const filteredApps = applications.filter((app) => {
+  const handleOpenMatrimonyDetail = async (profile: MatrimonyBiodataProfile) => {
+    setSelectedMatrimony(profile)
+    if (profile.hasHoroscope && !profile.horoscopeUrl) {
+      setLoadingMatrimonyDetail(true)
+      try {
+        const full = await fetchMatrimonyDetail(profile.id)
+        setSelectedMatrimony(full)
+        setMatrimonyList((prev) => prev.map((p) => (p.id === full.id ? full : p)))
+      } catch (err) {
+        showToast(
+          err instanceof Error ? err.message : 'ஜாதக ஆவணத்தை ஏற்ற முடியவில்லை.',
+          true,
+        )
+      } finally {
+        setLoadingMatrimonyDetail(false)
+      }
+    }
+  }
+
+  const handleMatrimonyStatus = (
+    profile: MatrimonyBiodataProfile,
+    status: 'APPROVED' | 'REJECTED',
+  ) => {
+    if (status === 'APPROVED' && !profile.hasHoroscope) {
+      showToast('ஜாதகம் பதிவேற்றம் செய்யாத வரனை அங்கீகரிக்க முடியாது.', true)
+      return
+    }
+    void runMutation(
+      profile.id,
+      async () => {
+        const updated = await updateMatrimonyStatus(profile.id, status)
+        setMatrimonyList((prev) => prev.map((m) => (m.id === profile.id ? updated : m)))
+        if (selectedMatrimony?.id === profile.id) {
+          setSelectedMatrimony(updated)
+        }
+      },
+      status === 'APPROVED'
+        ? `வரன் ${profile.nameTa} (${profile.profileId}) அங்கீகரிக்கப்பட்டது! கைபேசி எண் திறக்கப்பட்டது.`
+        : `வரன் ${profile.nameTa} (${profile.profileId}) நிராகரிக்கப்பட்டது.`,
+    )
+  }
+
+  const handleMatrimonyDelete = (profile: MatrimonyBiodataProfile) => {
+    if (!window.confirm(`வரன் ${profile.nameTa} (${profile.profileId}) பதிவை நீக்கவா?`)) {
+      return
+    }
+    void runMutation(
+      profile.id,
+      async () => {
+        await deleteMatrimony(profile.id)
+        setMatrimonyList((prev) => prev.filter((m) => m.id !== profile.id))
+        if (selectedMatrimony?.id === profile.id) {
+          setSelectedMatrimony(null)
+        }
+      },
+      `வரன் ${profile.profileId} நீக்கப்பட்டது.`,
+    )
+  }
+
+  const handleCreateNews = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newsForm.titleTa.trim() || !newsForm.summaryTa.trim()) {
+      showToast('தமிழ் தலைப்பு மற்றும் சுருக்கம் கட்டாயம்.', true)
+      return
+    }
+    void runMutation(
+      'create-news',
+      async () => {
+        const created = await createNews({
+          titleTa: newsForm.titleTa.trim(),
+          titleEn: newsForm.titleEn.trim() || undefined,
+          category: newsForm.category,
+          summaryTa: newsForm.summaryTa.trim(),
+          summaryEn: newsForm.summaryEn.trim() || undefined,
+          content: newsForm.content.trim() || undefined,
+          eventDate: newsForm.eventDate.trim() || undefined,
+          eventLocation: newsForm.eventLocation.trim() || undefined,
+          isPublished: true,
+        })
+        setNewsList((prev) => [created, ...prev])
+        setNewsForm({
+          titleTa: '',
+          titleEn: '',
+          category: 'GENERAL',
+          summaryTa: '',
+          summaryEn: '',
+          content: '',
+          eventDate: '',
+          eventLocation: '',
+        })
+        setShowNewsForm(false)
+      },
+      'புதிய சமுதாய அறிவிப்பு வெற்றிகரமாக வெளியிடப்பட்டது!',
+    )
+  }
+
+  const filteredMembers = members.filter((app) => {
+    const q = searchQuery.trim().toLowerCase()
     const matchesSearch =
-      app.nameTa.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      app.nameEn.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      app.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      app.phone.includes(searchQuery)
+      !q ||
+      app.nameTa.toLowerCase().includes(q) ||
+      app.nameEn.toLowerCase().includes(q) ||
+      app.membershipId.toLowerCase().includes(q) ||
+      app.mobile.includes(q)
     const matchesDistrict =
       districtFilter === 'ALL' ||
       app.district.toLowerCase().includes(districtFilter.toLowerCase()) ||
       districtFilter.toLowerCase().includes(app.district.toLowerCase()) ||
-      districtFilter.split(' ').some((part) => part.length > 2 && app.district.toLowerCase().includes(part.toLowerCase()))
+      districtFilter
+        .split(/[\s()]+/)
+        .some((part) => part.length > 2 && app.district.toLowerCase().includes(part.toLowerCase()))
     const matchesStatus = statusFilter === 'ALL' || app.status === statusFilter
     return matchesSearch && matchesDistrict && matchesStatus
   })
 
+  const isSuperAdmin = adminUser?.role === 'SUPER_ADMIN'
+
   // ==========================================
-  // RENDER: LOGIN PAGE
+  // RENDER: SESSION LOADING
+  // ==========================================
+  if (isCheckingSession) {
+    return (
+      <div className="min-h-screen bg-[#F4F6F0] flex flex-col items-center justify-center gap-3 text-[#14532D]">
+        <RefreshCw className="w-7 h-7 animate-spin text-[#15803D]" />
+        <p className="text-xs font-bold">நிர்வாக அமர்வு சரிபார்க்கப்படுகிறது...</p>
+      </div>
+    )
+  }
+
+  // ==========================================
+  // RENDER: LOGIN PAGE (REAL JWT AUTH ONLY)
   // ==========================================
   if (!isAuthenticated) {
     return (
       <div className="min-h-screen bg-[#F4F6F0] flex flex-col justify-center items-center px-4 py-12 relative overflow-hidden">
-        {/* Toast Notification */}
-        {toastMessage && (
-          <div className="fixed top-5 right-5 z-50 bg-[#14532D] text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-3 border border-[#86EFAC]/40 animate-bounce">
-            <CheckCircle className="w-5 h-5 text-[#FACC15]" />
-            <span className="text-xs font-bold">{toastMessage}</span>
+        {toast && (
+          <div
+            className={`fixed top-5 right-5 z-50 px-5 py-3 rounded-2xl shadow-xl flex items-center gap-3 border ${
+              toast.isError
+                ? 'bg-red-700 text-white border-red-400/50'
+                : 'bg-[#14532D] text-white border-[#86EFAC]/40'
+            }`}
+          >
+            {toast.isError ? (
+              <AlertTriangle className="w-5 h-5 text-[#FACC15]" />
+            ) : (
+              <CheckCircle className="w-5 h-5 text-[#FACC15]" />
+            )}
+            <span className="text-xs font-bold">{toast.message}</span>
           </div>
         )}
 
-        {/* Background decorative elements */}
         <div className="absolute top-0 right-0 w-96 h-96 bg-[#15803D]/5 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute bottom-0 left-0 w-96 h-96 bg-[#FACC15]/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="w-full max-w-md bg-white rounded-3xl border border-[#E2E8F0] shadow-2xl p-8 relative z-10">
-          {/* Logo & Header */}
           <div className="text-center mb-6">
             <div className="w-20 h-20 mx-auto mb-3 rounded-full bg-[#14532D] p-3 border-4 border-[#FACC15] shadow-lg flex items-center justify-center">
               <img
@@ -573,7 +558,6 @@ export default function App() {
                 alt="Kurumbar Logo"
                 className="w-full h-full object-contain"
                 onError={(e) => {
-                  // Fallback to icon if logo not loaded
                   ;(e.target as HTMLElement).style.display = 'none'
                 }}
               />
@@ -587,51 +571,18 @@ export default function App() {
               குறும்பர் சமுதாய நல வாரியம்
             </h1>
             <p className="text-xs text-[#64748B] font-medium mt-1">
-              State Administrative Moderation & Digital ID Governance Console
+              State Administrative Moderation &amp; Governance Console
             </p>
           </div>
 
-          {/* Quick Demo Credentials Box */}
-          <div className="mb-6 p-4 rounded-2xl bg-[#FEF9C3] border border-[#FACC15] shadow-xs">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-black text-[#854D0E] uppercase flex items-center gap-1.5">
-                <KeyRound className="w-4 h-4 text-[#CA8A04]" />
-                நிர்வாக உள்நுழைவு விவரங்கள் (Admin Credentials)
-              </span>
-            </div>
-            <div className="space-y-1 font-mono text-xs text-[#713F12]">
-              <p>
-                <span className="font-sans font-bold text-[#854D0E]">மின்னஞ்சல்:</span>{' '}
-                <strong className="text-[#14532D] font-mono select-all">admin@kurumbar.org</strong>
-              </p>
-              <p>
-                <span className="font-sans font-bold text-[#854D0E]">கடவுச்சொல்:</span>{' '}
-                <strong className="text-[#14532D] font-mono select-all">Kurumbar@Admin2026</strong>
-              </p>
-              <p>
-                <span className="font-sans font-bold text-[#854D0E]">பாதுகாப்பு PIN:</span>{' '}
-                <strong className="text-[#14532D] font-mono select-all">198426</strong>
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={handleFillDemo}
-              className="mt-3 w-full py-2 bg-[#15803D] hover:bg-[#14532D] text-white text-xs font-bold rounded-xl transition-all shadow-xs flex items-center justify-center gap-2"
-            >
-              <span>விவரங்களை தானாக நிரப்புக (Auto-Fill Demo)</span>
-            </button>
-          </div>
-
-          {/* Login Error Alert */}
           {loginError && (
-            <div className="mb-4 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold flex items-start gap-2 animate-in fade-in">
+            <div className="mb-4 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0 text-red-600 mt-0.5" />
               <span>{loginError}</span>
             </div>
           )}
 
-          {/* Login Form */}
-          <form onSubmit={handleLogin} className="space-y-4">
+          <form onSubmit={(e) => void handleLogin(e)} className="space-y-4">
             <div>
               <label className="block text-xs font-bold text-[#1E293B] uppercase mb-1.5">
                 நிர்வாக மின்னஞ்சல் (Admin Email) *
@@ -642,6 +593,8 @@ export default function App() {
                 </span>
                 <input
                   type="email"
+                  autoComplete="username"
+                  required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="admin@kurumbar.org"
@@ -660,6 +613,8 @@ export default function App() {
                 </span>
                 <input
                   type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••••••"
@@ -667,44 +622,29 @@ export default function App() {
                 />
                 <button
                   type="button"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-2.5 text-[#94A3B8] hover:text-[#1E293B]"
+                  className="absolute right-3 top-2.5 text-[#94A3B8] hover:text-[#1E293B] cursor-pointer"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-bold text-[#1E293B] uppercase mb-1.5">
-                2FA பாதுகாப்பு PIN (6 Digits) *
-              </label>
-              <div className="relative">
-                <span className="absolute left-3.5 top-3 text-[#94A3B8]">
-                  <KeyRound className="w-4 h-4" />
-                </span>
-                <input
-                  type="text"
-                  maxLength={6}
-                  value={pin}
-                  onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
-                  placeholder="198426"
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#CBD5E1] focus:border-[#15803D] focus:ring-2 focus:ring-[#15803D]/20 outline-hidden font-mono font-bold text-sm tracking-widest text-[#14532D]"
-                />
-              </div>
-            </div>
-
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full mt-2 py-3 bg-[#15803D] hover:bg-[#14532D] text-white font-bold text-sm rounded-xl transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2 disabled:opacity-50"
+              className="w-full min-h-[44px] mt-2 py-3 bg-[#15803D] hover:bg-[#14532D] text-white font-bold text-sm rounded-xl transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
             >
               {isSubmitting ? (
-                <span>சரிபார்க்கப்படுகிறது... (Authenticating...)</span>
+                <>
+                  <RefreshCw className="w-4 h-4 animate-spin text-[#FACC15]" />
+                  <span>சரிபார்க்கப்படுகிறது... (Authenticating...)</span>
+                </>
               ) : (
                 <>
                   <ShieldCheck className="w-5 h-5 text-[#FACC15]" />
-                  <span>நிர்வாக பலகையில் நுழைக (Sign In as Administrator)</span>
+                  <span>நிர்வாக பலகையில் நுழைக (Sign In)</span>
                 </>
               )}
             </button>
@@ -712,12 +652,15 @@ export default function App() {
 
           <div className="mt-6 pt-4 border-t border-[#E2E8F0] text-center">
             <a
-              href="https://kurumbar-web.vercel.app"
+              href={
+                (import.meta.env.VITE_PUBLIC_WEB_URL as string | undefined) ||
+                'https://kurumbar-web.vercel.app'
+              }
               target="_blank"
               rel="noreferrer"
               className="text-xs font-bold text-[#15803D] hover:underline"
             >
-              ← பொதுமக்கள் தளத்திற்கு செல்க (Back to Public Portal)
+              பொதுமக்கள் தளத்திற்கு செல்க (Back to Public Portal)
             </a>
           </div>
         </div>
@@ -730,11 +673,20 @@ export default function App() {
   // ==========================================
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col">
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed top-5 right-5 z-50 bg-[#14532D] text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-3 border border-[#86EFAC]/40">
-          <CheckCircle className="w-5 h-5 text-[#FACC15]" />
-          <span className="text-xs font-bold">{toastMessage}</span>
+      {toast && (
+        <div
+          className={`fixed top-5 right-5 z-50 px-5 py-3 rounded-2xl shadow-xl flex items-center gap-3 border ${
+            toast.isError
+              ? 'bg-red-700 text-white border-red-400/50'
+              : 'bg-[#14532D] text-white border-[#86EFAC]/40'
+          }`}
+        >
+          {toast.isError ? (
+            <AlertTriangle className="w-5 h-5 text-[#FACC15]" />
+          ) : (
+            <CheckCircle className="w-5 h-5 text-[#FACC15]" />
+          )}
+          <span className="text-xs font-bold">{toast.message}</span>
         </div>
       )}
 
@@ -751,14 +703,25 @@ export default function App() {
                   குறும்பர் சமுதாய நல வாரியம்
                 </span>
                 <span className="text-[10px] font-bold text-[#64748B] block uppercase tracking-wider">
-                  State Administration Console • v2.0
+                  State Administration Console • Live Server Sync
                 </span>
               </div>
             </div>
 
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => void loadAllDashboardData()}
+                disabled={isRefreshing}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-[#F1F5F9] text-[#14532D] hover:bg-[#DCFCE7] border border-[#CBD5E1] transition-colors cursor-pointer disabled:opacity-50"
+                title="Refresh live data"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+                <span className="hidden sm:inline">புதுப்பி</span>
+              </button>
+
               <div className="hidden sm:flex items-center gap-2 bg-[#DCFCE7] text-[#14532D] px-3 py-1.5 rounded-full text-xs font-bold border border-[#15803D]/20">
-                <span className="w-2 h-2 rounded-full bg-[#15803D] animate-ping" />
+                <ShieldCheck className="w-3.5 h-3.5 text-[#15803D]" />
                 <span>{adminUser?.role}</span>
               </div>
 
@@ -770,24 +733,38 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => {
-                  setIsAuthenticated(false)
-                  setAdminUser(null)
+                  handleSignOut()
                   showToast('வெற்றிகரமாக வெளியேறியுள்ளீர்கள் (Signed out)')
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-red-50 text-red-700 hover:bg-red-100 border border-red-200 transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-red-50 text-red-700 hover:bg-red-100 border border-red-200 transition-colors cursor-pointer"
                 title="Sign Out"
               >
                 <LogOut className="w-4 h-4" />
-                <span className="hidden sm:inline">வெளியேறு (Logout)</span>
+                <span className="hidden sm:inline">வெளியேறு</span>
               </button>
             </div>
           </div>
         </div>
       </header>
 
-      {/* Main Content Area */}
-      <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 flex-1 w-full space-y-6 sm:space-y-8">
-        {/* Metric Cards Banner */}
+      <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 flex-1 w-full space-y-6">
+        {loadError && (
+          <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>{loadError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadAllDashboardData()}
+              className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-bold cursor-pointer"
+            >
+              மீண்டும் முயற்சி
+            </button>
+          </div>
+        )}
+
+        {/* Live KPI Metric Cards from GET /api/stats */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <div className="bg-white p-4 sm:p-5 rounded-2xl border border-[#E2E8F0] shadow-xs">
             <div className="flex items-center justify-between">
@@ -796,70 +773,113 @@ export default function App() {
                 <Users className="w-4 h-4" />
               </div>
             </div>
-            <p className="text-2xl font-black text-[#14532D] mt-2">24,582</p>
-            <span className="text-[11px] font-bold text-[#15803D] mt-1 block">
-              +184 இந்த வாரம் (Active)
-            </span>
-          </div>
-
-          <div className="bg-white p-4 sm:p-5 rounded-2xl border border-[#E2E8F0] shadow-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-[#64748B] uppercase">சரிபார்ப்பு நிலுவை</span>
-              <div className="w-8 h-8 rounded-xl bg-[#FEF9C3] text-[#854D0E] flex items-center justify-center">
-                <UserCheck className="w-4 h-4" />
-              </div>
-            </div>
-            <p className="text-2xl font-black text-[#854D0E] mt-2">
-              {applications.filter((a) => a.status === 'PENDING').length}
+            <p className="text-2xl font-black text-[#14532D] mt-2">
+              {(stats?.members.total ?? members.length).toLocaleString('en-IN')}
             </p>
-            <span className="text-[11px] font-bold text-[#CA8A04] mt-1 block">
-              விரைவான ஒப்புதல் தேவை
+            <span className="text-[11px] font-bold text-[#854D0E] mt-1 block">
+              நிலுவை KYC: {stats?.members.pending ?? members.filter((m) => m.status === 'PENDING').length} •
+              அங்கீகரிக்கப்பட்டவை: {stats?.members.approved ?? members.filter((m) => m.status === 'APPROVED').length}
             </span>
           </div>
 
           <div className="bg-white p-4 sm:p-5 rounded-2xl border border-[#E2E8F0] shadow-xs">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-[#64748B] uppercase">வரன் பதிவுகள்</span>
+              <span className="text-xs font-bold text-[#64748B] uppercase">வரன் &amp; ஜாதக பதிவுகள்</span>
               <div className="w-8 h-8 rounded-xl bg-pink-100 text-pink-700 flex items-center justify-center">
                 <Heart className="w-4 h-4" />
               </div>
             </div>
-            <p className="text-2xl font-black text-pink-900 mt-2">1,240</p>
+            <p className="text-2xl font-black text-pink-900 mt-2">
+              {(stats?.matrimony.total ?? matrimonyList.length).toLocaleString('en-IN')}
+            </p>
             <span className="text-[11px] font-bold text-pink-700 mt-1 block">
-              38 புதிய வரன்கள்
+              நிலுவை: {stats?.matrimony.pending ?? matrimonyList.filter((m) => m.status === 'PENDING').length} •
+              அங்கீகாரம்: {stats?.matrimony.approved ?? matrimonyList.filter((m) => m.status === 'APPROVED').length}
             </span>
           </div>
 
           <div className="bg-white p-4 sm:p-5 rounded-2xl border border-[#E2E8F0] shadow-xs">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-[#64748B] uppercase">சந்தை பொருட்கள்</span>
+              <span className="text-xs font-bold text-[#64748B] uppercase">சந்தை &amp; வேலைவாய்ப்பு</span>
               <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center">
                 <Store className="w-4 h-4" />
               </div>
             </div>
-            <p className="text-2xl font-black text-amber-900 mt-2">86</p>
+            <p className="text-2xl font-black text-amber-900 mt-2">
+              {(stats?.market.active ?? marketList.filter((m) => m.status === 'ACTIVE').length)} /{' '}
+              {(stats?.jobs.active ?? jobsList.filter((j) => j.status === 'ACTIVE').length)}
+            </p>
             <span className="text-[11px] font-bold text-amber-700 mt-1 block">
-              கம்பளி & செம்மறி ஆடுகள்
+              செயலில் உள்ள பொருட்கள் / வேலைவாய்ப்புகள்
+            </span>
+          </div>
+
+          <div className="bg-white p-4 sm:p-5 rounded-2xl border border-[#E2E8F0] shadow-xs">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-[#64748B] uppercase">வினவல்கள் &amp; அறிவிப்புகள்</span>
+              <div className="w-8 h-8 rounded-xl bg-[#FEF9C3] text-[#854D0E] flex items-center justify-center">
+                <MessageSquare className="w-4 h-4" />
+              </div>
+            </div>
+            <p className="text-2xl font-black text-[#854D0E] mt-2">
+              {stats?.contact.open ?? enquiriesList.filter((e) => e.status !== 'RESOLVED').length}
+            </p>
+            <span className="text-[11px] font-bold text-[#15803D] mt-1 block">
+              புதிய வினவல்கள் • வெளியிடப்பட்ட செய்திகள்: {stats?.news.published ?? newsList.filter((n) => n.isPublished).length}
             </span>
           </div>
         </div>
 
-        {/* Navigation Tabs (Smooth horizontal scrolling on mobile) */}
+        {/* Navigation Tabs */}
         <div className="flex gap-2 overflow-x-auto pb-2 border-b border-[#E2E8F0] no-scrollbar sm:flex-wrap">
-          {[
-            { id: 'members', label: 'உறுப்பினர் சரிபார்ப்பு (KYC)', icon: UserCheck, count: applications.filter(a => a.status === 'PENDING').length },
-            { id: 'matrimony', label: 'வரன் அமைப்பாளர் (Matrimony)', icon: Heart, count: matrimonyList.filter(m => m.status === 'PENDING').length },
-            { id: 'marketplace', label: 'சந்தை & கைவினை (Market)', icon: Store, count: 2 },
-            { id: 'broadcast', label: 'அறிவிப்பு பலகை (Announcements)', icon: Bell, count: 3 },
-          ].map((tab) => {
+          {(
+            [
+              {
+                id: 'members' as const,
+                label: 'உறுப்பினர் KYC',
+                icon: UserCheck,
+                count: members.filter((a) => a.status === 'PENDING').length,
+              },
+              {
+                id: 'matrimony' as const,
+                label: 'வரன் & ஜாதகம்',
+                icon: Heart,
+                count: matrimonyList.filter((m) => m.status === 'PENDING').length,
+              },
+              {
+                id: 'marketplace' as const,
+                label: 'சந்தை (Market)',
+                icon: Store,
+                count: marketList.filter((m) => !m.isVerified).length,
+              },
+              {
+                id: 'jobs' as const,
+                label: 'வேலைவாய்ப்பு (Jobs)',
+                icon: Briefcase,
+                count: jobsList.filter((j) => j.status === 'ACTIVE').length,
+              },
+              {
+                id: 'broadcast' as const,
+                label: 'செய்திகள் & அறிவிப்பு',
+                icon: Bell,
+                count: newsList.length,
+              },
+              {
+                id: 'contact' as const,
+                label: 'தொடர்பு வினவல்கள்',
+                icon: MessageSquare,
+                count: enquiriesList.filter((e) => e.status === 'NEW').length,
+              },
+            ] as const
+          ).map((tab) => {
             const Icon = tab.icon
             const active = activeTab === tab.id
             return (
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setActiveTab(tab.id as any)}
-                className={`flex items-center gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
+                onClick={() => setActiveTab(tab.id)}
+                className={`min-h-[42px] flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
                   active
                     ? 'bg-[#14532D] text-white shadow-sm'
                     : 'bg-white text-[#475569] hover:bg-[#F1F5F9] border border-[#E2E8F0]'
@@ -883,29 +903,26 @@ export default function App() {
 
         {/* TAB 1: MEMBERS KYC QUEUE */}
         {activeTab === 'members' && (
-          <div className="space-y-6">
-            {/* Filters Bar */}
-            <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-[#E2E8F0] shadow-xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 sm:gap-4">
-              <div className="flex flex-1 items-center gap-3 min-w-0">
-                <div className="relative flex-1">
-                  <Search className="w-4 h-4 text-[#94A3B8] absolute left-3 top-2.5" />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="பெயர், உறுப்பினர் எண், தொலைபேசி கொண்டு தேடுக..."
-                    className="w-full pl-9 pr-4 py-2 rounded-xl border border-[#CBD5E1] text-xs font-medium focus:border-[#15803D] outline-hidden"
-                  />
-                </div>
+          <div className="space-y-4">
+            <div className="bg-white p-4 rounded-2xl border border-[#E2E8F0] shadow-xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-[#94A3B8] absolute left-3 top-2.5" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="பெயர், உறுப்பினர் எண், தொலைபேசி கொண்டு தேடுக..."
+                  className="w-full pl-9 pr-4 py-2 rounded-xl border border-[#CBD5E1] text-xs font-medium focus:border-[#15803D] outline-hidden"
+                />
               </div>
 
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                 <select
                   value={districtFilter}
                   onChange={(e) => setDistrictFilter(e.target.value)}
-                  className="px-3 py-2 rounded-xl border border-[#CBD5E1] text-xs font-bold text-[#1E293B] bg-white outline-hidden max-w-[200px]"
+                  className="px-3 py-2 rounded-xl border border-[#CBD5E1] text-xs font-bold text-[#1E293B] bg-white outline-hidden max-w-[220px]"
                 >
-                  <option value="ALL">அனைத்து மாவட்டங்கள் (All Districts)</option>
+                  <option value="ALL">அனைத்து மாவட்டங்கள் (All)</option>
                   {TN_ADMIN_DISTRICTS.map((dist) => (
                     <option key={dist} value={dist}>
                       {dist}
@@ -915,52 +932,49 @@ export default function App() {
 
                 <select
                   value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value as any)}
+                  onChange={(e) =>
+                    setStatusFilter(e.target.value as 'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED')
+                  }
                   className="px-3 py-2 rounded-xl border border-[#CBD5E1] text-xs font-bold text-[#1E293B] bg-white outline-hidden"
                 >
-                  <option value="ALL">அனைத்து நிலைகள் (All Status)</option>
+                  <option value="ALL">அனைத்து நிலைகள் (All)</option>
                   <option value="PENDING">நிலுவையில் (Pending)</option>
                   <option value="APPROVED">அங்கீகரிக்கப்பட்டது (Approved)</option>
-                  <option value="REJECTED">மறுக்கப்பட்டது (Rejected)</option>
+                  <option value="REJECTED">நிராகரிக்கப்பட்டது (Rejected)</option>
                 </select>
               </div>
             </div>
 
-            {/* Applications Table */}
             <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs min-w-[700px]">
+                <table className="w-full text-left text-xs min-w-[720px]">
                   <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[#475569] font-bold uppercase tracking-wider">
                     <tr>
-                      <th className="px-6 py-4">உறுப்பினர் விவரம் (Member)</th>
-                      <th className="px-6 py-4">அடையாள எண் & ஆதார் (ID / Aadhaar)</th>
-                      <th className="px-6 py-4">மாவட்டம் & குலம் (District / Kulam)</th>
-                      <th className="px-6 py-4">விண்ணப்பித்த தேதி (Date)</th>
-                      <th className="px-6 py-4">நிலை (Status)</th>
-                      <th className="px-6 py-4 text-center">நடவடிக்கை (Actions)</th>
+                      <th className="px-5 py-4">உறுப்பினர் (Member)</th>
+                      <th className="px-5 py-4">அடையாள எண் (ID / Aadhaar)</th>
+                      <th className="px-5 py-4">மாவட்டம் &amp; குலம்</th>
+                      <th className="px-5 py-4">தேதி</th>
+                      <th className="px-5 py-4">நிலை</th>
+                      <th className="px-5 py-4 text-center">நடவடிக்கை</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E2E8F0]">
-                    {filteredApps.length === 0 ? (
+                    {filteredMembers.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="px-6 py-8 text-center text-[#64748B]">
-                          பொருத்தமான விண்ணப்பங்கள் ஏதுமில்லை (No matching applications found)
+                        <td colSpan={6} className="px-6 py-10 text-center text-[#64748B]">
+                          பொருத்தமான விண்ணப்பங்கள் ஏதுமில்லை (No member records found)
                         </td>
                       </tr>
                     ) : (
-                      filteredApps.map((app) => (
+                      filteredMembers.map((app) => (
                         <tr key={app.id} className="hover:bg-[#F8FAFC] transition-colors">
-                          <td className="px-6 py-4">
+                          <td className="px-5 py-4">
                             <div className="flex items-center gap-3">
                               <div className="w-10 h-10 rounded-full overflow-hidden bg-[#E2E8F0] border-2 border-[#15803D]/40 shrink-0">
                                 <img
-                                  src={app.avatar}
+                                  src={app.photoUrl || '/images/member_avatar.png'}
                                   alt={app.nameEn}
                                   className="w-full h-full object-cover"
-                                  onError={(e) => {
-                                    ;(e.target as HTMLImageElement).src =
-                                      'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100'
-                                  }}
                                 />
                               </div>
                               <div>
@@ -968,75 +982,88 @@ export default function App() {
                                   {app.nameTa}
                                 </span>
                                 <span className="text-[11px] text-[#64748B] block">
-                                  {app.nameEn} • {app.phone}
+                                  {app.nameEn} • {app.mobile}
                                 </span>
                               </div>
                             </div>
                           </td>
-
-                          <td className="px-6 py-4">
+                          <td className="px-5 py-4">
                             <span className="font-mono font-bold text-[#14532D] block">
-                              {app.id}
+                              {app.membershipId}
                             </span>
                             <span className="font-mono text-[11px] text-[#64748B] block">
-                              Aadhaar: {app.aadhaarMasked}
+                              {app.aadhaarMasked || '—'}
                             </span>
                           </td>
-
-                          <td className="px-6 py-4">
+                          <td className="px-5 py-4">
                             <span className="font-bold text-[#1E293B] block">{app.district}</span>
                             <span className="text-[11px] text-[#64748B] block">{app.kulam}</span>
                           </td>
-
-                          <td className="px-6 py-4 text-[#64748B]">{app.appliedDate}</td>
-
-                          <td className="px-6 py-4">
+                          <td className="px-5 py-4 text-[#64748B]">
+                            {new Date(app.createdAt).toLocaleDateString('ta-IN', {
+                              day: 'numeric',
+                              month: 'short',
+                              year: 'numeric',
+                            })}
+                          </td>
+                          <td className="px-5 py-4">
                             <span
-                              className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-black uppercase ${
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase ${
                                 app.status === 'APPROVED'
                                   ? 'bg-[#DCFCE7] text-[#14532D] border border-[#15803D]/20'
                                   : app.status === 'PENDING'
-                                  ? 'bg-[#FEF9C3] text-[#854D0E] border border-[#CA8A04]/20'
-                                  : 'bg-red-100 text-red-700 border border-red-200'
+                                    ? 'bg-[#FEF9C3] text-[#854D0E] border border-[#CA8A04]/20'
+                                    : 'bg-red-100 text-red-700 border border-red-200'
                               }`}
                             >
-                              {app.status === 'APPROVED'
-                                ? '✓ அங்கீகரிக்கப்பட்டது'
-                                : app.status === 'PENDING'
-                                ? '⏳ சரிபார்ப்பில்'
-                                : '✕ நிராகரிக்கப்பட்டது'}
+                              {app.status === 'APPROVED' && <Check className="w-3 h-3" />}
+                              {app.status === 'PENDING' && <Clock className="w-3 h-3" />}
+                              {app.status === 'REJECTED' && <X className="w-3 h-3" />}
+                              <span>{app.status}</span>
                             </span>
                           </td>
-
-                          <td className="px-6 py-4 text-center">
-                            <div className="flex items-center justify-center gap-2">
+                          <td className="px-5 py-4 text-center">
+                            <div className="flex items-center justify-center gap-1.5">
+                              {app.status !== 'APPROVED' && (
+                                <button
+                                  type="button"
+                                  disabled={busyActionId === app.id}
+                                  onClick={() => handleMemberStatus(app, 'APPROVED')}
+                                  className="p-2 rounded-lg bg-[#15803D] hover:bg-[#14532D] text-white cursor-pointer disabled:opacity-50"
+                                  title="அங்கீகரி (Approve)"
+                                >
+                                  <CheckCircle className="w-4 h-4" />
+                                </button>
+                              )}
                               {app.status === 'PENDING' && (
-                                <>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleUpdateStatus(app.id, 'APPROVED')}
-                                    className="p-1.5 rounded-lg bg-[#15803D] hover:bg-[#14532D] text-white"
-                                    title="அங்கீகரி (Approve & Issue ID)"
-                                  >
-                                    <CheckCircle className="w-4 h-4" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleUpdateStatus(app.id, 'REJECTED')}
-                                    className="p-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white"
-                                    title="மறுபரிசீலனை கோரு (Request Resubmit)"
-                                  >
-                                    <XCircle className="w-4 h-4" />
-                                  </button>
-                                </>
+                                <button
+                                  type="button"
+                                  disabled={busyActionId === app.id}
+                                  onClick={() => handleMemberStatus(app, 'REJECTED')}
+                                  className="p-2 rounded-lg bg-red-600 hover:bg-red-700 text-white cursor-pointer disabled:opacity-50"
+                                  title="நிராகரி (Reject)"
+                                >
+                                  <XCircle className="w-4 h-4" />
+                                </button>
                               )}
                               <button
                                 type="button"
-                                onClick={() => setSelectedApp(app)}
-                                className="px-2.5 py-1.5 rounded-lg border border-[#CBD5E1] text-[#1E293B] hover:bg-[#F1F5F9] font-bold text-[11px]"
+                                onClick={() => setSelectedMember(app)}
+                                className="px-2.5 py-1.5 rounded-lg border border-[#CBD5E1] text-[#1E293B] hover:bg-[#F1F5F9] font-bold text-[11px] cursor-pointer"
                               >
                                 காண்க
                               </button>
+                              {isSuperAdmin && (
+                                <button
+                                  type="button"
+                                  disabled={busyActionId === app.id}
+                                  onClick={() => handleMemberDelete(app)}
+                                  className="p-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 cursor-pointer disabled:opacity-50"
+                                  title="நீக்கு (Delete)"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -1055,7 +1082,7 @@ export default function App() {
             <div className="border-b border-[#E2E8F0] pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h3 className="text-lg font-black text-[#14532D]">
-                  குறும்பர் சமுதாய வரன் &amp; ஜாதக சரிபார்ப்பு பலகை (Matrimony &amp; Horoscope Approval)
+                  வரன் &amp; ஜாதக சரிபார்ப்பு பலகை (Matrimony &amp; Horoscope Approval)
                 </h3>
                 <p className="text-xs text-[#64748B] mt-0.5">
                   பதிவேற்றிய ஜாதகத்தை சரிபார்த்து அங்கீகரித்த பிறகே வரனின் முழு கைபேசி எண் வெளியிடப்படும்.
@@ -1112,15 +1139,11 @@ export default function App() {
                                 m.status === 'APPROVED'
                                   ? 'bg-[#DCFCE7] text-[#14532D]'
                                   : m.status === 'PENDING'
-                                  ? 'bg-[#FEF9C3] text-[#854D0E]'
-                                  : 'bg-red-100 text-red-700'
+                                    ? 'bg-[#FEF9C3] text-[#854D0E]'
+                                    : 'bg-red-100 text-red-700'
                               }`}
                             >
-                              {m.status === 'APPROVED'
-                                ? '✓ அங்கீகரிக்கப்பட்டது'
-                                : m.status === 'PENDING'
-                                ? '⏳ சரிபார்ப்பில்'
-                                : '✕ நிராகரிக்கப்பட்டது'}
+                              {m.status}
                             </span>
                           </div>
                           <span className="font-extrabold text-[#14532D] text-sm block mt-1 truncate">
@@ -1148,7 +1171,7 @@ export default function App() {
                           }`}
                         >
                           <FileText className="w-3.5 h-3.5" />
-                          {m.hasHoroscope ? 'ஜாதகம் பதிவேற்றப்பட்டது' : 'ஜாதகம் இல்லை'}
+                          {m.hasHoroscope ? 'ஜாதகம் உள்ளது' : 'ஜாதகம் இல்லை'}
                         </span>
                         <span
                           className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-mono font-bold border ${
@@ -1169,17 +1192,17 @@ export default function App() {
                       <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#E2E8F0]">
                         <button
                           type="button"
-                          onClick={() => setSelectedMatrimony(m)}
+                          onClick={() => void handleOpenMatrimonyDetail(m)}
                           className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] text-xs font-bold text-[#1E293B] cursor-pointer"
                         >
                           <FileText className="w-3.5 h-3.5 text-[#15803D]" />
-                          <span>A4 ஜாதகம் காண்க / பிரிண்ட்</span>
+                          <span>A4 ஜாதகம் காண்க</span>
                         </button>
                         {m.status !== 'APPROVED' && (
                           <button
                             type="button"
-                            disabled={!m.hasHoroscope || matrimonyActionId === m.id}
-                            onClick={() => void handleUpdateMatrimonyStatus(m, 'APPROVED')}
+                            disabled={!m.hasHoroscope || busyActionId === m.id}
+                            onClick={() => handleMatrimonyStatus(m, 'APPROVED')}
                             className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#15803D] hover:bg-[#14532D] disabled:bg-[#94A3B8] text-white text-xs font-bold cursor-pointer disabled:cursor-not-allowed"
                           >
                             <CheckCircle className="w-3.5 h-3.5 text-[#FACC15]" />
@@ -1189,12 +1212,23 @@ export default function App() {
                         {m.status === 'PENDING' && (
                           <button
                             type="button"
-                            disabled={matrimonyActionId === m.id}
-                            onClick={() => void handleUpdateMatrimonyStatus(m, 'REJECTED')}
+                            disabled={busyActionId === m.id}
+                            onClick={() => handleMatrimonyStatus(m, 'REJECTED')}
                             className="min-h-[38px] inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
                           >
                             <XCircle className="w-3.5 h-3.5" />
                             <span>மறுக்க</span>
+                          </button>
+                        )}
+                        {isSuperAdmin && (
+                          <button
+                            type="button"
+                            disabled={busyActionId === m.id}
+                            onClick={() => handleMatrimonyDelete(m)}
+                            className="min-h-[38px] inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold cursor-pointer"
+                            title="Delete Profile"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         )}
                       </div>
@@ -1210,160 +1244,694 @@ export default function App() {
           <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6 shadow-xs space-y-4">
             <div className="border-b border-[#E2E8F0] pb-4">
               <h3 className="text-lg font-black text-[#14532D]">
-                சந்தை & கைவினைப் பொருட்கள் அனுமதி (Artisans & Livestock Review)
+                சந்தை &amp; கைவினைப் பொருட்கள் நிர்வாகம் (Marketplace Moderation)
               </h3>
               <p className="text-xs text-[#64748B]">
-                பாரம்பரிய குறும்பர் கம்பளி தயாரிப்பாளர்கள் மற்றும் கால்நடை வளர்ப்போரின் விற்பனைப் பட்டியல்.
+                புதிய பதிவுகளை சரிபார்த்து அனுமதிக்கவும், விற்பனையானதை குறிக்கவும் அல்லது நீக்கவும்.
               </p>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {marketList.map((item, idx) => (
-                <div key={item.id || idx} className="p-4 rounded-xl border border-[#E2E8F0] bg-[#FAFAF5] flex items-center justify-between">
-                  <div>
-                    <span className="font-extrabold text-[#14532D] text-sm block">{item.title}</span>
-                    <span className="text-xs text-[#64748B] block mt-0.5">விற்பனையாளர்: {item.seller} ({item.district})</span>
-                    <span className="text-xs font-bold text-[#B45309] block mt-1">{item.price} • {item.category}</span>
+            {marketList.length === 0 ? (
+              <p className="text-xs text-[#64748B] py-6 text-center">சந்தை பதிவுகள் ஏதுமில்லை.</p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {marketList.map((item) => (
+                  <div
+                    key={item.id}
+                    className="p-4 rounded-xl border border-[#E2E8F0] bg-[#FAFAF5] space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="font-extrabold text-[#14532D] text-sm block">
+                          {item.titleTa}
+                        </span>
+                        <span className="text-xs text-[#64748B] block mt-0.5">
+                          விற்பனையாளர்: {item.sellerName} • {item.sellerPhone} ({item.sellerDistrict})
+                        </span>
+                        <span className="text-xs font-bold text-[#B45309] block mt-1">
+                          ₹{item.price.toLocaleString('en-IN')} •{' '}
+                          {MARKET_CATEGORY_LABELS[item.category] || item.category}
+                        </span>
+                      </div>
+                      <div className="flex flex-col items-end gap-1 shrink-0">
+                        <span
+                          className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                            item.status === 'ACTIVE'
+                              ? 'bg-[#DCFCE7] text-[#14532D]'
+                              : item.status === 'SOLD'
+                                ? 'bg-[#FEF9C3] text-[#854D0E]'
+                                : 'bg-slate-200 text-slate-700'
+                          }`}
+                        >
+                          {item.status}
+                        </span>
+                        {item.isVerified && (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#15803D]">
+                            <ShieldCheck className="w-3 h-3" /> Verified
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#E2E8F0]">
+                      {(!item.isVerified || item.status !== 'ACTIVE') && (
+                        <button
+                          type="button"
+                          disabled={busyActionId === item.id}
+                          onClick={() =>
+                            void runMutation(
+                              item.id,
+                              async () => {
+                                const updated = await updateMarketStatus(item.id, 'ACTIVE')
+                                setMarketList((prev) =>
+                                  prev.map((m) => (m.id === item.id ? updated : m)),
+                                )
+                              },
+                              `பொருள் "${item.titleTa}" சரிபார்க்கப்பட்டு செயலில் உள்ளது.`,
+                            )
+                          }
+                          className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#15803D] hover:bg-[#14532D] text-white rounded-lg text-xs font-bold cursor-pointer"
+                        >
+                          <CheckCircle className="w-3.5 h-3.5 text-[#FACC15]" />
+                          <span>அனுமதி &amp; Verify</span>
+                        </button>
+                      )}
+                      {item.status !== 'SOLD' && (
+                        <button
+                          type="button"
+                          disabled={busyActionId === item.id}
+                          onClick={() =>
+                            void runMutation(
+                              item.id,
+                              async () => {
+                                const updated = await updateMarketStatus(item.id, 'SOLD')
+                                setMarketList((prev) =>
+                                  prev.map((m) => (m.id === item.id ? updated : m)),
+                                )
+                              },
+                              `பொருள் "${item.titleTa}" விற்கப்பட்டது என மாற்றப்பட்டது.`,
+                            )
+                          }
+                          className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#FEF9C3] hover:bg-[#FACC15] text-[#14532D] border border-[#CA8A04]/30 rounded-lg text-xs font-bold cursor-pointer"
+                        >
+                          <span>விற்கப்பட்டது (Sold)</span>
+                        </button>
+                      )}
+                      {item.status !== 'ARCHIVED' && (
+                        <button
+                          type="button"
+                          disabled={busyActionId === item.id}
+                          onClick={() =>
+                            void runMutation(
+                              item.id,
+                              async () => {
+                                const updated = await updateMarketStatus(item.id, 'ARCHIVED')
+                                setMarketList((prev) =>
+                                  prev.map((m) => (m.id === item.id ? updated : m)),
+                                )
+                              },
+                              `பொருள் "${item.titleTa}" காப்பகப்படுத்தப்பட்டது.`,
+                            )
+                          }
+                          className="inline-flex items-center gap-1 px-3 py-1.5 bg-white hover:bg-[#F1F5F9] text-[#475569] border border-[#CBD5E1] rounded-lg text-xs font-bold cursor-pointer"
+                        >
+                          <Archive className="w-3.5 h-3.5" />
+                          <span>Archive</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={busyActionId === item.id}
+                        onClick={() => {
+                          if (!window.confirm(`"${item.titleTa}" பொருளை நீக்கவா?`)) return
+                          void runMutation(
+                            item.id,
+                            async () => {
+                              await deleteMarket(item.id)
+                              setMarketList((prev) => prev.filter((m) => m.id !== item.id))
+                            },
+                            `பொருள் "${item.titleTa}" நீக்கப்பட்டது.`,
+                          )
+                        }}
+                        className="ml-auto inline-flex items-center gap-1 px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-lg text-xs font-bold cursor-pointer"
+                        title="Delete"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 4: JOBS MODERATION */}
+        {activeTab === 'jobs' && (
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6 shadow-xs space-y-4">
+            <div className="border-b border-[#E2E8F0] pb-4">
+              <h3 className="text-lg font-black text-[#14532D]">
+                வேலைவாய்ப்பு பதிவுகள் நிர்வாகம் (Jobs Moderation)
+              </h3>
+              <p className="text-xs text-[#64748B]">
+                சமுதாய வேலைவாய்ப்பு பதிவுகளை திறக்கவும், மூடவும் அல்லது நீக்கவும்.
+              </p>
+            </div>
+            {jobsList.length === 0 ? (
+              <p className="text-xs text-[#64748B] py-6 text-center">வேலைவாய்ப்பு பதிவுகள் ஏதுமில்லை.</p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {jobsList.map((job) => (
+                  <div
+                    key={job.id}
+                    className="p-4 rounded-xl border border-[#E2E8F0] bg-[#FAFAF5] space-y-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="font-extrabold text-[#14532D] text-sm block">
+                          {job.titleTa}
+                        </span>
+                        <span className="text-xs text-[#475569] block">
+                          {job.company} • {job.district}
+                        </span>
+                        <span className="text-[11px] text-[#64748B] block mt-0.5">
+                          {JOB_TYPE_LABELS[job.jobType] || job.jobType} •{' '}
+                          {job.salaryRange || 'தகுதிக்கேற்ப'}
+                        </span>
+                      </div>
+                      <span
+                        className={`text-[10px] font-black px-2 py-0.5 rounded-full shrink-0 ${
+                          job.status === 'ACTIVE'
+                            ? 'bg-[#DCFCE7] text-[#14532D]'
+                            : 'bg-slate-200 text-slate-700'
+                        }`}
+                      >
+                        {job.status}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-2 border-t border-[#E2E8F0]">
+                      <button
+                        type="button"
+                        disabled={busyActionId === job.id}
+                        onClick={() => {
+                          const nextStatus = job.status === 'ACTIVE' ? 'CLOSED' : 'ACTIVE'
+                          void runMutation(
+                            job.id,
+                            async () => {
+                              const updated = await updateJobStatus(job.id, nextStatus)
+                              setJobsList((prev) =>
+                                prev.map((j) => (j.id === job.id ? updated : j)),
+                              )
+                            },
+                            nextStatus === 'ACTIVE'
+                              ? `வேலைவாய்ப்பு "${job.titleTa}" மீண்டும் திறக்கப்பட்டது.`
+                              : `வேலைவாய்ப்பு "${job.titleTa}" மூடப்பட்டது.`,
+                          )
+                        }}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                          job.status === 'ACTIVE'
+                            ? 'bg-[#FEF9C3] hover:bg-[#FACC15] text-[#14532D]'
+                            : 'bg-[#15803D] hover:bg-[#14532D] text-white'
+                        }`}
+                      >
+                        {job.status === 'ACTIVE' ? 'மூடுக (Close Job)' : 'மீண்டும் திற (Reopen)'}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={busyActionId === job.id}
+                        onClick={() => {
+                          if (!window.confirm(`"${job.titleTa}" வேலைவாய்ப்பை நீக்கவா?`)) return
+                          void runMutation(
+                            job.id,
+                            async () => {
+                              await deleteJob(job.id)
+                              setJobsList((prev) => prev.filter((j) => j.id !== job.id))
+                            },
+                            `வேலைவாய்ப்பு "${job.titleTa}" நீக்கப்பட்டது.`,
+                          )
+                        }}
+                        className="ml-auto inline-flex items-center gap-1 px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-lg text-xs font-bold cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 5: NEWS & BROADCASTS LIVE CRUD */}
+        {activeTab === 'broadcast' && (
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6 shadow-xs space-y-5">
+            <div className="border-b border-[#E2E8F0] pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-black text-[#14532D]">
+                  சமுதாய செய்திகள் &amp; அதிகாரப்பூர்வ அறிவிப்புகள் (Live News CRUD)
+                </h3>
+                <p className="text-xs text-[#64748B]">
+                  இங்கே பதிவிடும் அறிவிப்புகள் நேரடியாக இணையதளம் மற்றும் செயலியில் தோன்றும்.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowNewsForm((prev) => !prev)}
+                className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#15803D] hover:bg-[#14532D] text-white text-xs font-bold cursor-pointer"
+              >
+                <PlusCircle className="w-4 h-4 text-[#FACC15]" />
+                <span>{showNewsForm ? 'படிவத்தை மூடு' : 'புதிய அறிவிப்பு இடு'}</span>
+              </button>
+            </div>
+
+            {showNewsForm && (
+              <form
+                onSubmit={handleCreateNews}
+                className="p-5 rounded-2xl bg-[#FAFAF5] border border-[#15803D]/30 space-y-3"
+              >
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#1E293B] mb-1">
+                      தலைப்பு (தமிழ்) *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={newsForm.titleTa}
+                      onChange={(e) => setNewsForm({ ...newsForm, titleTa: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] text-xs bg-white"
+                      placeholder="எ.கா. 2026 மாணவர் கல்வி உதவித்தொகை அறிவிப்பு"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#1E293B] mb-1">
+                      Title (English)
+                    </label>
+                    <input
+                      type="text"
+                      value={newsForm.titleEn}
+                      onChange={(e) => setNewsForm({ ...newsForm, titleEn: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] text-xs bg-white"
+                      placeholder="e.g. 2026 Student Scholarship Announcement"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#1E293B] mb-1">
+                      வகை (Category) *
+                    </label>
+                    <select
+                      value={newsForm.category}
+                      onChange={(e) =>
+                        setNewsForm({
+                          ...newsForm,
+                          category: e.target.value as ApiNewsRecord['category'],
+                        })
+                      }
+                      className="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] text-xs bg-white font-bold"
+                    >
+                      {Object.entries(NEWS_CATEGORY_LABELS).map(([k, label]) => (
+                        <option key={k} value={k}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#1E293B] mb-1">
+                      நிகழ்வு தேதி (Event Date)
+                    </label>
+                    <input
+                      type="text"
+                      value={newsForm.eventDate}
+                      onChange={(e) => setNewsForm({ ...newsForm, eventDate: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] text-xs bg-white"
+                      placeholder="15 மே 2026"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#1E293B] mb-1">
+                      இடம் (Location)
+                    </label>
+                    <input
+                      type="text"
+                      value={newsForm.eventLocation}
+                      onChange={(e) => setNewsForm({ ...newsForm, eventLocation: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] text-xs bg-white"
+                      placeholder="சேலம் தலைமை அலுவலகம்"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#1E293B] mb-1">
+                      சுருக்கம் (Summary Tamil) *
+                    </label>
+                    <textarea
+                      rows={2}
+                      required
+                      value={newsForm.summaryTa}
+                      onChange={(e) => setNewsForm({ ...newsForm, summaryTa: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] text-xs bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#1E293B] mb-1">
+                      Summary (English)
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={newsForm.summaryEn}
+                      onChange={(e) => setNewsForm({ ...newsForm, summaryEn: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] text-xs bg-white"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-[#1E293B] mb-1">
+                    முழு விவரம் (Full Article Content)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={newsForm.content}
+                    onChange={(e) => setNewsForm({ ...newsForm, content: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] text-xs bg-white"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-2">
                   <button
                     type="button"
-                    onClick={async () => {
-                      try {
-                        const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3005/api'
-                        await fetch(`${apiUrl}/market/${item.id}/status`, {
-                          method: 'PATCH',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({ status: 'ACTIVE' }),
-                        })
-                      } catch (err) {
-                        console.warn('Market status update fallback:', err)
-                      }
-                      showToast(`பொருள் "${item.title}" தளத்தில் வெளியிட அனுமதிக்கப்பட்டது.`)
-                    }}
-                    className="px-3 py-1.5 bg-[#15803D] hover:bg-[#14532D] text-white rounded-lg text-xs font-bold"
+                    onClick={() => setShowNewsForm(false)}
+                    className="px-4 py-2 rounded-xl border border-[#CBD5E1] bg-white text-xs font-bold cursor-pointer"
                   >
-                    அனுமதி ✓
+                    ரத்து செய்
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={busyActionId === 'create-news'}
+                    className="px-5 py-2 rounded-xl bg-[#15803D] hover:bg-[#14532D] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    வெளியிடு (Publish)
                   </button>
                 </div>
-              ))}
+              </form>
+            )}
+
+            <div className="space-y-3">
+              {newsList.length === 0 ? (
+                <p className="text-xs text-[#64748B] py-6 text-center">செய்திகள் ஏதுமில்லை.</p>
+              ) : (
+                newsList.map((article) => (
+                  <div
+                    key={article.id}
+                    className="p-4 rounded-xl border border-[#E2E8F0] bg-[#FAFAF5] flex flex-col sm:flex-row sm:items-start justify-between gap-3"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#14532D] text-[#FACC15] text-[10px] font-black">
+                          <Bell className="w-3 h-3" />
+                          {NEWS_CATEGORY_LABELS[article.category]}
+                        </span>
+                        <span
+                          className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                            article.isPublished
+                              ? 'bg-[#DCFCE7] text-[#14532D]'
+                              : 'bg-slate-200 text-slate-700'
+                          }`}
+                        >
+                          {article.isPublished ? 'PUBLISHED' : 'DRAFT'}
+                        </span>
+                        {article.eventDate && (
+                          <span className="inline-flex items-center gap-1 text-[11px] text-[#64748B]">
+                            <Calendar className="w-3 h-3" /> {article.eventDate}
+                          </span>
+                        )}
+                        {article.eventLocation && (
+                          <span className="inline-flex items-center gap-1 text-[11px] text-[#64748B]">
+                            <MapPin className="w-3 h-3" /> {article.eventLocation}
+                          </span>
+                        )}
+                      </div>
+                      <h4 className="font-bold text-sm text-[#14532D]">{article.titleTa}</h4>
+                      <p className="text-xs text-[#475569] leading-relaxed">{article.summaryTa}</p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        disabled={busyActionId === article.id}
+                        onClick={() =>
+                          void runMutation(
+                            article.id,
+                            async () => {
+                              const updated = await updateNews(article.id, {
+                                isPublished: !article.isPublished,
+                              })
+                              setNewsList((prev) =>
+                                prev.map((n) => (n.id === article.id ? updated : n)),
+                              )
+                            },
+                            article.isPublished
+                              ? 'அறிவிப்பு வரைவாக (Draft) மாற்றப்பட்டது.'
+                              : 'அறிவிப்பு வெளியிடப்பட்டது!',
+                          )
+                        }
+                        className="px-3 py-1.5 rounded-lg border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] text-xs font-bold cursor-pointer"
+                      >
+                        {article.isPublished ? 'மறை (Unpublish)' : 'வெளியிடு (Publish)'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyActionId === article.id}
+                        onClick={() => {
+                          if (!window.confirm(`"${article.titleTa}" செய்தியை நீக்கவா?`)) return
+                          void runMutation(
+                            article.id,
+                            async () => {
+                              await deleteNews(article.id)
+                              setNewsList((prev) => prev.filter((n) => n.id !== article.id))
+                            },
+                            'அறிவிப்பு நீக்கப்பட்டது.',
+                          )
+                        }}
+                        className="p-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         )}
 
-        {/* TAB 4: BROADCASTS & WELFARE */}
-        {activeTab === 'broadcast' && (
+        {/* TAB 6: CONTACT ENQUIRIES INBOX */}
+        {activeTab === 'contact' && (
           <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6 shadow-xs space-y-4">
             <div className="border-b border-[#E2E8F0] pb-4">
               <h3 className="text-lg font-black text-[#14532D]">
-                அரசு நலத்திட்டங்கள் & சமுதாய அறிவிப்புகள் (Official Broadcasts)
+                பொதுமக்கள் தொடர்பு வினவல்கள் (Contact Enquiries Inbox)
               </h3>
               <p className="text-xs text-[#64748B]">
-                செயலிகள் மற்றும் இணையதளத்தில் உடனடியாக காண்பிக்க புதிய அறிவிப்புகளை இடுக.
+                இணையதள தொடர்பு படிவம் மூலம் பெறப்பட்ட கோரிக்கைகள் மற்றும் உதவி விண்ணப்பங்கள்.
               </p>
             </div>
-            <div className="space-y-3">
-              <div className="p-4 rounded-xl border border-[#E2E8F0] bg-[#FAFAF5]">
-                <h4 className="font-bold text-sm text-[#14532D]">
-                  📢 2026 தமிழ்நாடு குறும்பர் சமுதாய மாநில மாநாடு அறிவிப்பு
-                </h4>
-                <p className="text-xs text-[#475569] mt-1 leading-relaxed">
-                  நவம்பர் 22, 2026 அன்று சேலத்தில் நடைபெறவுள்ள மாநில மாநாட்டில் அனைத்து மாவட்ட சமுதாய உறுப்பினர்களும் தவறாது கலந்து கொள்ளுமாறு கேட்டுக்கொள்ளப்படுகிறார்கள்.
-                </p>
+            {enquiriesList.length === 0 ? (
+              <p className="text-xs text-[#64748B] py-6 text-center">
+                தொடர்பு வினவல்கள் எதுவும் இல்லை (No contact enquiries yet).
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {enquiriesList.map((enq) => (
+                  <div
+                    key={enq.id}
+                    className="p-4 rounded-xl border border-[#E2E8F0] bg-[#FAFAF5] space-y-2"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="font-extrabold text-sm text-[#14532D]">
+                          {enq.name} • {enq.mobile}
+                        </span>
+                        <span className="text-[11px] text-[#64748B] block">
+                          {enq.district} • {enq.subject} •{' '}
+                          {new Date(enq.createdAt).toLocaleString('ta-IN')}
+                        </span>
+                      </div>
+                      <span
+                        className={`text-[10px] font-black px-2.5 py-1 rounded-full ${
+                          enq.status === 'RESOLVED'
+                            ? 'bg-[#DCFCE7] text-[#14532D]'
+                            : enq.status === 'IN_PROGRESS'
+                              ? 'bg-[#FEF9C3] text-[#854D0E]'
+                              : 'bg-blue-100 text-blue-800'
+                        }`}
+                      >
+                        {enq.status}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#1E293B] bg-white p-3 rounded-lg border border-[#E2E8F0] leading-relaxed">
+                      {enq.message}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <a
+                        href={`tel:${enq.mobile}`}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#DCFCE7] text-[#14532D] text-xs font-bold"
+                      >
+                        <PhoneCall className="w-3.5 h-3.5 text-[#15803D]" />
+                        <span>அழைக்க</span>
+                      </a>
+                      {enq.status !== 'IN_PROGRESS' && (
+                        <button
+                          type="button"
+                          disabled={busyActionId === enq.id}
+                          onClick={() =>
+                            void runMutation(
+                              enq.id,
+                              async () => {
+                                const updated = await updateEnquiryStatus(enq.id, 'IN_PROGRESS')
+                                setEnquiriesList((prev) =>
+                                  prev.map((x) => (x.id === enq.id ? updated : x)),
+                                )
+                              },
+                              'வினவல் பரிசீலனையில் (In Progress) குறிக்கப்பட்டது.',
+                            )
+                          }
+                          className="px-3 py-1.5 rounded-lg bg-[#FEF9C3] hover:bg-[#FACC15] text-[#14532D] text-xs font-bold cursor-pointer"
+                        >
+                          பரிசீலனையில் (In Progress)
+                        </button>
+                      )}
+                      {enq.status !== 'RESOLVED' && (
+                        <button
+                          type="button"
+                          disabled={busyActionId === enq.id}
+                          onClick={() =>
+                            void runMutation(
+                              enq.id,
+                              async () => {
+                                const updated = await updateEnquiryStatus(enq.id, 'RESOLVED')
+                                setEnquiriesList((prev) =>
+                                  prev.map((x) => (x.id === enq.id ? updated : x)),
+                                )
+                              },
+                              'வினவல் தீர்க்கப்பட்டது (Resolved).',
+                            )
+                          }
+                          className="px-3 py-1.5 rounded-lg bg-[#15803D] hover:bg-[#14532D] text-white text-xs font-bold cursor-pointer"
+                        >
+                          தீர்க்கப்பட்டது (Resolve)
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
               </div>
-              <div className="p-4 rounded-xl border border-[#E2E8F0] bg-[#FAFAF5]">
-                <h4 className="font-bold text-sm text-[#14532D]">
-                  🎓 குறும்பர் மாணவ/மாணவியருக்கான உயர்கல்வி கல்வி உதவித்தொகை விண்ணப்பங்கள்
-                </h4>
-                <p className="text-xs text-[#475569] mt-1 leading-relaxed">
-                  பொறியியல், மருத்துவம் மற்றும் அரசுப் போட்டித் தேர்வுகளுக்கு தயாராகும் குறும்பர் சமுதாய மாணவர்களுக்கு கல்வி உதவித்தொகை அறிவிப்பு வெளியிடப்பட்டுள்ளது.
-                </p>
-              </div>
-            </div>
+            )}
           </div>
         )}
       </main>
 
       {/* Member Details Modal */}
-      {selectedApp && (
+      {selectedMember && (
         <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 border border-[#E2E8F0] shadow-2xl animate-in zoom-in-95">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 border border-[#E2E8F0] shadow-2xl">
             <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3">
               <h3 className="font-black text-base text-[#14532D]">
-                விண்ணப்ப விவரம் • {selectedApp.id}
+                விண்ணப்ப விவரம் • {selectedMember.membershipId}
               </h3>
               <button
                 type="button"
-                onClick={() => setSelectedApp(null)}
-                className="text-[#64748B] hover:text-[#0F172A] font-bold text-lg"
+                aria-label="Close member details"
+                onClick={() => setSelectedMember(null)}
+                className="p-1.5 rounded-lg text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9] cursor-pointer"
               >
-                ✕
+                <X className="w-5 h-5" />
               </button>
             </div>
 
             <div className="flex items-center gap-4 bg-[#FAFAF5] p-4 rounded-2xl border border-[#E2E8F0]">
               <div className="w-16 h-16 rounded-2xl overflow-hidden border-2 border-[#15803D] shrink-0">
-                <img src={selectedApp.avatar} alt="Avatar" className="w-full h-full object-cover" />
+                <img
+                  src={selectedMember.photoUrl || '/images/member_avatar.png'}
+                  alt={selectedMember.nameEn}
+                  className="w-full h-full object-cover"
+                />
               </div>
               <div>
-                <span className="text-base font-black text-[#14532D] block">{selectedApp.nameTa}</span>
-                <span className="text-xs text-[#64748B] block">{selectedApp.nameEn}</span>
-                <span className="text-xs font-bold text-[#1E293B] block mt-1">{selectedApp.phone}</span>
+                <span className="text-base font-black text-[#14532D] block">
+                  {selectedMember.nameTa}
+                </span>
+                <span className="text-xs text-[#64748B] block">{selectedMember.nameEn}</span>
+                <span className="text-xs font-bold text-[#1E293B] block mt-1">
+                  {selectedMember.mobile}
+                </span>
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
                 <span className="text-[#64748B] block">மாவட்டம்:</span>
-                <strong className="text-[#1E293B]">{selectedApp.district}</strong>
+                <strong className="text-[#1E293B]">{selectedMember.district}</strong>
               </div>
               <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
                 <span className="text-[#64748B] block">குலம்:</span>
-                <strong className="text-[#1E293B]">{selectedApp.kulam}</strong>
+                <strong className="text-[#1E293B]">{selectedMember.kulam}</strong>
               </div>
               <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
                 <span className="text-[#64748B] block">ஆதார் குறியீடு:</span>
-                <strong className="text-[#1E293B] font-mono">{selectedApp.aadhaarMasked}</strong>
+                <strong className="text-[#1E293B] font-mono">
+                  {selectedMember.aadhaarMasked || '—'}
+                </strong>
               </div>
               <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
                 <span className="text-[#64748B] block">தற்போதைய நிலை:</span>
                 <strong
                   className={
-                    selectedApp.status === 'APPROVED'
+                    selectedMember.status === 'APPROVED'
                       ? 'text-[#15803D]'
-                      : selectedApp.status === 'PENDING'
-                      ? 'text-[#CA8A04]'
-                      : 'text-red-600'
+                      : selectedMember.status === 'PENDING'
+                        ? 'text-[#CA8A04]'
+                        : 'text-red-600'
                   }
                 >
-                  {selectedApp.status}
+                  {selectedMember.status}
                 </strong>
               </div>
             </div>
 
             <div className="flex gap-2 pt-2">
-              {selectedApp.status === 'PENDING' && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => handleUpdateStatus(selectedApp.id, 'APPROVED')}
-                    className="flex-1 py-2.5 bg-[#15803D] hover:bg-[#14532D] text-white rounded-xl text-xs font-bold"
-                  >
-                    அங்கீகரி (Approve)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleUpdateStatus(selectedApp.id, 'REJECTED')}
-                    className="flex-1 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold"
-                  >
-                    மறுக்க (Reject)
-                  </button>
-                </>
+              {selectedMember.status !== 'APPROVED' && (
+                <button
+                  type="button"
+                  disabled={busyActionId === selectedMember.id}
+                  onClick={() => handleMemberStatus(selectedMember, 'APPROVED')}
+                  className="flex-1 py-2.5 bg-[#15803D] hover:bg-[#14532D] text-white rounded-xl text-xs font-bold cursor-pointer"
+                >
+                  அங்கீகரி (Approve)
+                </button>
+              )}
+              {selectedMember.status === 'PENDING' && (
+                <button
+                  type="button"
+                  disabled={busyActionId === selectedMember.id}
+                  onClick={() => handleMemberStatus(selectedMember, 'REJECTED')}
+                  className="flex-1 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold cursor-pointer"
+                >
+                  மறுக்க (Reject)
+                </button>
               )}
               <button
                 type="button"
-                onClick={() => setSelectedApp(null)}
-                className="px-4 py-2.5 border border-[#CBD5E1] rounded-xl text-xs font-bold"
+                onClick={() => setSelectedMember(null)}
+                className="px-4 py-2.5 border border-[#CBD5E1] rounded-xl text-xs font-bold cursor-pointer"
               >
-                மூடுக (Close)
+                மூடுக
               </button>
             </div>
           </div>
@@ -1394,6 +1962,12 @@ export default function App() {
             </div>
 
             <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-4">
+              {loadingMatrimonyDetail && (
+                <div className="p-3 rounded-xl bg-[#DCFCE7] text-[#14532D] text-xs font-bold flex items-center gap-2">
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                  <span>ஜாதக ஆவணம் பதிவிறக்கப்படுகிறது...</span>
+                </div>
+              )}
               <MatrimonyBiodataSheet profile={selectedMatrimony} />
             </div>
 
@@ -1404,28 +1978,24 @@ export default function App() {
                     type="button"
                     disabled={
                       !selectedMatrimony.hasHoroscope ||
-                      matrimonyActionId === selectedMatrimony.id
+                      busyActionId === selectedMatrimony.id
                     }
-                    onClick={() =>
-                      void handleUpdateMatrimonyStatus(selectedMatrimony, 'APPROVED')
-                    }
+                    onClick={() => handleMatrimonyStatus(selectedMatrimony, 'APPROVED')}
                     className="min-h-[42px] inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-[#15803D] hover:bg-[#14532D] disabled:bg-[#94A3B8] text-white text-xs font-bold cursor-pointer disabled:cursor-not-allowed"
                   >
                     <CheckCircle className="w-4 h-4 text-[#FACC15]" />
-                    <span>ஜாதகம் அங்கீகரி &amp; போன் எண் திற (Approve)</span>
+                    <span>ஜாதகம் அங்கீகரி &amp; போன் எண் திற</span>
                   </button>
                 )}
                 {selectedMatrimony.status === 'PENDING' && (
                   <button
                     type="button"
-                    disabled={matrimonyActionId === selectedMatrimony.id}
-                    onClick={() =>
-                      void handleUpdateMatrimonyStatus(selectedMatrimony, 'REJECTED')
-                    }
+                    disabled={busyActionId === selectedMatrimony.id}
+                    onClick={() => handleMatrimonyStatus(selectedMatrimony, 'REJECTED')}
                     className="min-h-[42px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer"
                   >
                     <XCircle className="w-4 h-4" />
-                    <span>மறுக்க (Reject)</span>
+                    <span>மறுக்க</span>
                   </button>
                 )}
               </div>
@@ -1434,7 +2004,7 @@ export default function App() {
                 onClick={() => setSelectedMatrimony(null)}
                 className="min-h-[42px] px-4 py-2 border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] rounded-xl text-xs font-bold text-[#1E293B] cursor-pointer"
               >
-                மூடுக (Close)
+                மூடுக
               </button>
             </div>
           </div>
