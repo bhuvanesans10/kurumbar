@@ -80,6 +80,7 @@ model MatrimonyProfile {
   horoscopeDate     String?
   horoscopeUrl      String?
   horoscopeFileName String?
+  hasHoroscope      Boolean         @default(false)
   rasiChart         Json?
   navamsamChart     Json?
   expectations      String?
@@ -109,7 +110,7 @@ model MarketProduct {
   descriptionTa String?
   descriptionEn String?
   imageUrl      String?
-  isVerified    Boolean         @default(true)
+  isVerified    Boolean         @default(false)
   status        ProductStatus   @default(ACTIVE)
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
@@ -162,6 +163,38 @@ model NewsArticle {
   @@index([category])
   @@index([isPublished])
   @@map("news_articles")
+}
+
+model AdminUser {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  name         String
+  role         AdminRole @default(MODERATOR)
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([email])
+  @@index([role])
+  @@map("admin_users")
+}
+
+model ContactEnquiry {
+  id        String        @id @default(cuid())
+  name      String
+  mobile    String
+  district  String
+  subject   String
+  message   String
+  status    EnquiryStatus @default(NEW)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@index([status])
+  @@index([district])
+  @@map("contact_enquiries")
 }
 
 // ============================================================================
@@ -222,4 +255,15 @@ enum NewsCategory {
   MEETING
   WELFARE
   GENERAL
+}
+
+enum AdminRole {
+  SUPER_ADMIN
+  MODERATOR
+}
+
+enum EnquiryStatus {
+  NEW
+  IN_PROGRESS
+  RESOLVED
 }
