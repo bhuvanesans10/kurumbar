@@ -2,33 +2,53 @@ import { PrismaClient } from "src/prisma/generated/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { readReplicas } from "@prisma/extension-read-replicas";
 
-const PrismaFactory = (primaryUrl: string, replicaUrl?: string) => {
-  // Primary client (driver adapter)
-  const primary = new PrismaClient({
-    adapter: new PrismaPg({ connectionString: primaryUrl }),
-  });
+export interface ManagedPrismaClients {
+  primary: PrismaClient;
+  replica?: PrismaClient;
+  client: ReturnType<typeof createExtendedClient>;
+}
 
-  // If no replica URL, just return the primary as-is
-  if (!replicaUrl) {
-    void primary.$connect();
+function createExtendedClient(primary: PrismaClient, replica?: PrismaClient) {
+  if (!replica) {
     return primary;
   }
-
-  // Replica client (its own driver adapter)
-  const replica = new PrismaClient({
-    adapter: new PrismaPg({ connectionString: replicaUrl }),
-  });
-
-  // IMPORTANT: pass the REPLICA **CLIENT**, not the adapter/url
-  const client = primary.$extends(
+  return primary.$extends(
     readReplicas({
       replicas: [replica],
     }),
   );
+}
 
-  void Promise.all([client.$connect(), replica.$connect()]); // safe to connect both
+const PrismaFactory = (primaryUrl: string, replicaUrl?: string) => {
+  const primary = new PrismaClient({
+    adapter: new PrismaPg({ connectionString: primaryUrl }),
+  });
 
-  return client;
+  const replica =
+    replicaUrl && replicaUrl !== primaryUrl
+      ? new PrismaClient({
+          adapter: new PrismaPg({ connectionString: replicaUrl }),
+        })
+      : undefined;
+
+  const client = createExtendedClient(primary, replica);
+
+  return Object.assign(client, {
+    async onModuleInit(): Promise<void> {
+      if (replica) {
+        await Promise.all([primary.$connect(), replica.$connect()]);
+      } else {
+        await primary.$connect();
+      }
+    },
+    async onApplicationShutdown(): Promise<void> {
+      if (replica) {
+        await Promise.all([primary.$disconnect(), replica.$disconnect()]);
+      } else {
+        await primary.$disconnect();
+      }
+    },
+  });
 };
 
 export type ExtendedPrismaClientType = ReturnType<typeof PrismaFactory>;

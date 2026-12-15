@@ -3,68 +3,118 @@ import {
   Get,
   Post,
   Patch,
+  Delete,
   Body,
   Param,
   Query,
+  Headers,
+  Req,
   HttpCode,
   HttpStatus,
+  UnauthorizedException,
 } from "@nestjs/common";
-import { ApiTags, ApiOperation, ApiResponse } from "@nestjs/swagger";
+import {
+  ApiBearerAuth,
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+} from "@nestjs/swagger";
 import { MembersService } from "./members.service";
 import { CreateMemberDto } from "./dto/create-member.dto";
 import { UpdateMemberStatusDto } from "./dto/update-member-status.dto";
 import { QueryMembersDto } from "./dto/query-members.dto";
 import { Public } from "src/decorators/public.decorator";
+import { Roles } from "src/decorators/roles.decorator";
+import { RateLimit } from "src/decorators/rate-limit.decorator";
+import { OtpService } from "src/otp/otp.service";
+import { AuthenticatedFastifyRequest } from "src/auth/jwt-auth.guard";
 
 @ApiTags("Members")
 @Controller("members")
 export class MembersController {
-  constructor(private readonly membersService: MembersService) {}
+  constructor(
+    private readonly membersService: MembersService,
+    private readonly otpService: OtpService,
+  ) {}
 
   @Post()
   @Public()
+  @RateLimit({ limit: 5, windowMs: 60_000 })
   @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: "Register a new member (உறுப்பினர் சேர்க்கை)" })
+  @ApiOperation({
+    summary: "Register a new member (requires verified OTP token)",
+  })
   @ApiResponse({ status: 201, description: "Member registered successfully" })
-  async create(@Body() createMemberDto: CreateMemberDto) {
+  async create(
+    @Body() createMemberDto: CreateMemberDto,
+    @Headers("x-otp-verification-token") verificationToken?: string,
+  ) {
+    this.otpService.verifyAndConsumeVerificationToken(
+      verificationToken,
+      createMemberDto.mobile,
+      "REGISTRATION",
+    );
     return this.membersService.create(createMemberDto);
   }
 
   @Get()
-  @ApiOperation({ summary: "List member applications with search & filter" })
+  @ApiBearerAuth()
+  @Roles("SUPER_ADMIN", "MODERATOR")
+  @ApiOperation({ summary: "List member applications (Admin only)" })
   async findAll(@Query() query: QueryMembersDto) {
     return this.membersService.findAll(query);
   }
 
-  @Get("verify/:membershipId")
-  @Public()
-  @ApiOperation({ summary: "Verify member identity by membership ID" })
-  async verify(@Param("membershipId") membershipId: string) {
-    return this.membersService.findByMembershipId(membershipId);
+  @Get("me")
+  @ApiBearerAuth()
+  @Roles("MEMBER")
+  @ApiOperation({ summary: "Get currently authenticated member's own profile" })
+  async getMe(@Req() req: AuthenticatedFastifyRequest) {
+    if (!req.user) {
+      throw new UnauthorizedException("Authentication required.");
+    }
+    return this.membersService.findById(req.user.sub);
   }
 
-  @Get("by-mobile/:mobile")
+  @Get("verify/:membershipId")
   @Public()
+  @RateLimit({ limit: 30, windowMs: 60_000 })
   @ApiOperation({
-    summary: "Lookup member details by registered mobile number",
+    summary:
+      "Verify member identity by membership ID (public minimal projection)",
   })
-  async findByMobile(@Param("mobile") mobile: string) {
-    return this.membersService.findByMobile(mobile);
+  async verify(@Param("membershipId") membershipId: string) {
+    return this.membersService.findPublicVerificationByMembershipId(
+      membershipId,
+    );
   }
 
   @Get(":id")
-  @Public()
-  @ApiOperation({ summary: "Get member details by database ID" })
+  @ApiBearerAuth()
+  @Roles("SUPER_ADMIN", "MODERATOR")
+  @ApiOperation({ summary: "Get member details by database ID (Admin only)" })
   async findOne(@Param("id") id: string) {
     return this.membersService.findById(id);
   }
 
   @Patch(":id/status")
-  @ApiOperation({ summary: "Approve or reject member registration" })
+  @ApiBearerAuth()
+  @Roles("SUPER_ADMIN", "MODERATOR")
+  @ApiOperation({
+    summary: "Approve or reject member registration (Admin only)",
+  })
   async updateStatus(
     @Param("id") id: string,
     @Body() dto: UpdateMemberStatusDto,
   ) {
     return this.membersService.updateStatus(id, dto.status);
+  }
+
+  @Delete(":id")
+  @ApiBearerAuth()
+  @Roles("SUPER_ADMIN")
+  @ApiOperation({ summary: "Delete a member record (Super Admin only)" })
+  async remove(@Param("id") id: string) {
+    return this.membersService.remove(id);
   }
 }

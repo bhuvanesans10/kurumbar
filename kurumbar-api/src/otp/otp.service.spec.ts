@@ -6,9 +6,11 @@ import {
   HttpException,
   HttpStatus,
   InternalServerErrorException,
+  UnauthorizedException,
 } from "@nestjs/common";
 import { OtpService } from "./otp.service";
 import { PrismaService } from "src/prisma/prisma.service";
+import { AuthService } from "src/auth/auth.service";
 
 interface PrismaMemberMock {
   member: {
@@ -16,9 +18,14 @@ interface PrismaMemberMock {
   };
 }
 
+interface AuthServiceMock {
+  signAccessToken: jest.Mock;
+}
+
 describe("OtpService", () => {
   let service: OtpService;
   let prismaMock: PrismaMemberMock;
+  let authMock: AuthServiceMock;
   let moduleRef: TestingModule;
 
   const createServiceWithEnv = async (
@@ -29,6 +36,9 @@ describe("OtpService", () => {
         findUnique: jest.fn().mockResolvedValue(null),
       },
     };
+    authMock = {
+      signAccessToken: jest.fn().mockReturnValue("signed.member.jwt"),
+    };
     const configMock = {
       get: jest.fn((key: string) => env[key]),
     };
@@ -38,6 +48,7 @@ describe("OtpService", () => {
         OtpService,
         { provide: ConfigService, useValue: configMock },
         { provide: PrismaService, useValue: prismaMock },
+        { provide: AuthService, useValue: authMock },
       ],
     }).compile();
 
@@ -57,6 +68,16 @@ describe("OtpService", () => {
     );
   });
 
+  it("throws InternalServerErrorException on startup if SMS_PROVIDER=SANDBOX in PROD", async () => {
+    await expect(
+      createServiceWithEnv({
+        COOKIE_SIGN_SECRET: "test-signing-secret-12345",
+        CORS_ENV: "PROD",
+        SMS_PROVIDER: "SANDBOX",
+      }),
+    ).rejects.toThrow(InternalServerErrorException);
+  });
+
   it("throws InternalServerErrorException on startup if SMS_PROVIDER=FAST2SMS lacks FAST2SMS_API_KEY", async () => {
     await expect(
       createServiceWithEnv({
@@ -66,11 +87,11 @@ describe("OtpService", () => {
     ).rejects.toThrow(InternalServerErrorException);
   });
 
-  it("omits devOtp when OTP_ALLOW_DEV_PREVIEW is false", async () => {
+  it("omits devOtp by default (fail-closed) when OTP_ALLOW_DEV_PREVIEW is unset", async () => {
     const strictService = await createServiceWithEnv({
       COOKIE_SIGN_SECRET: "test-signing-secret-12345",
+      CORS_ENV: "DEV",
       SMS_PROVIDER: "SANDBOX",
-      OTP_ALLOW_DEV_PREVIEW: "false",
     });
 
     const sent = await strictService.sendOtp({
@@ -86,12 +107,13 @@ describe("OtpService", () => {
     beforeEach(async () => {
       service = await createServiceWithEnv({
         COOKIE_SIGN_SECRET: "test-signing-secret-12345",
+        CORS_ENV: "DEV",
         SMS_PROVIDER: "SANDBOX",
         OTP_ALLOW_DEV_PREVIEW: "true",
       });
     });
 
-    it("sends a 6-digit OTP and verifies it once, then rejects replay", async () => {
+    it("sends a 6-digit OTP, verifies once, validates single-use verificationToken, and rejects replay", async () => {
       const sent = await service.sendOtp({
         mobile: "9876543210",
         purpose: "REGISTRATION",
@@ -105,17 +127,77 @@ describe("OtpService", () => {
       const verified = await service.verifyOtp({
         mobile: "9876543210",
         otp: sent.devOtp!,
+        purpose: "REGISTRATION",
       });
 
       expect(verified.verified).toBe(true);
       expect(verified.mobile).toBe("9876543210");
       expect(verified.verificationToken).toContain(".");
+      expect(verified.accessToken).toBeUndefined();
       expect(verified.member).toBeNull();
 
-      // Replay must fail (one-time use)
+      // Token works once for matching mobile & purpose
+      expect(() =>
+        service.verifyAndConsumeVerificationToken(
+          verified.verificationToken,
+          "9876543210",
+          "REGISTRATION",
+        ),
+      ).not.toThrow();
+
+      // Replay of the same verificationToken must fail
+      expect(() =>
+        service.verifyAndConsumeVerificationToken(
+          verified.verificationToken,
+          "9876543210",
+          "REGISTRATION",
+        ),
+      ).toThrow(UnauthorizedException);
+
+      // OTP replay must fail
       await expect(
-        service.verifyOtp({ mobile: "9876543210", otp: sent.devOtp! }),
+        service.verifyOtp({
+          mobile: "9876543210",
+          otp: sent.devOtp!,
+          purpose: "REGISTRATION",
+        }),
       ).rejects.toThrow(BadRequestException);
+    });
+
+    it("rejects verificationToken when purpose or mobile does not match", async () => {
+      const sent = await service.sendOtp({
+        mobile: "9876543218",
+        purpose: "LOGIN",
+      });
+      const verified = await service.verifyOtp({
+        mobile: "9876543218",
+        otp: sent.devOtp!,
+        purpose: "LOGIN",
+      });
+
+      expect(() =>
+        service.verifyAndConsumeVerificationToken(
+          verified.verificationToken,
+          "9876543218",
+          "REGISTRATION",
+        ),
+      ).toThrow(UnauthorizedException);
+
+      expect(() =>
+        service.verifyAndConsumeVerificationToken(
+          verified.verificationToken,
+          "9999999999",
+          "LOGIN",
+        ),
+      ).toThrow(UnauthorizedException);
+
+      expect(() =>
+        service.verifyAndConsumeVerificationToken(
+          undefined,
+          "9876543218",
+          "LOGIN",
+        ),
+      ).toThrow(UnauthorizedException);
     });
 
     it("rejects duplicate mobile on REGISTRATION before sending OTP", async () => {
@@ -129,7 +211,7 @@ describe("OtpService", () => {
       ).rejects.toThrow(ConflictException);
     });
 
-    it("allows existing mobile on LOGIN and returns hydrated member on verify", async () => {
+    it("allows existing mobile on LOGIN, issues member accessToken, and returns hydrated member", async () => {
       const existingMember = {
         id: "m1",
         membershipId: "TNERM123456",
@@ -148,21 +230,27 @@ describe("OtpService", () => {
       const verified = await service.verifyOtp({
         mobile: "9876543210",
         otp: sent.devOtp!,
+        purpose: "LOGIN",
       });
       expect(verified.verified).toBe(true);
+      expect(verified.accessToken).toBe("signed.member.jwt");
+      expect(authMock.signAccessToken).toHaveBeenCalledWith({
+        sub: "m1",
+        role: "MEMBER",
+        mobile: "9876543210",
+        name: "K. Senthilkumar",
+      });
       expect(verified.member).toEqual(existingMember);
     });
 
     it("enforces resend cooldown (429 Too Many Requests)", async () => {
       await service.sendOtp({ mobile: "9876543211", purpose: "LOGIN" });
 
-      await expect(
-        service.sendOtp({ mobile: "9876543211", purpose: "LOGIN" }),
-      ).rejects.toThrow(HttpException);
-
       try {
         await service.sendOtp({ mobile: "9876543211", purpose: "LOGIN" });
+        fail("Expected 429 HttpException");
       } catch (err) {
+        expect(err).toBeInstanceOf(HttpException);
         expect((err as HttpException).getStatus()).toBe(
           HttpStatus.TOO_MANY_REQUESTS,
         );
@@ -178,18 +266,30 @@ describe("OtpService", () => {
 
       for (let i = 0; i < 4; i++) {
         await expect(
-          service.verifyOtp({ mobile: "9876543212", otp: wrongOtp }),
+          service.verifyOtp({
+            mobile: "9876543212",
+            otp: wrongOtp,
+            purpose: "LOGIN",
+          }),
         ).rejects.toThrow(BadRequestException);
       }
 
       // 5th invalid attempt triggers 429 and deletes OTP
       await expect(
-        service.verifyOtp({ mobile: "9876543212", otp: wrongOtp }),
+        service.verifyOtp({
+          mobile: "9876543212",
+          otp: wrongOtp,
+          purpose: "LOGIN",
+        }),
       ).rejects.toThrow(HttpException);
 
       // Even the original OTP must now fail
       await expect(
-        service.verifyOtp({ mobile: "9876543212", otp: sent.devOtp! }),
+        service.verifyOtp({
+          mobile: "9876543212",
+          otp: sent.devOtp!,
+          purpose: "LOGIN",
+        }),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -208,7 +308,11 @@ describe("OtpService", () => {
         .mockReturnValue(baseTime + OtpService.OTP_TTL_MS + 1000);
 
       await expect(
-        service.verifyOtp({ mobile: "9876543213", otp: sent.devOtp! }),
+        service.verifyOtp({
+          mobile: "9876543213",
+          otp: sent.devOtp!,
+          purpose: "LOGIN",
+        }),
       ).rejects.toThrow(BadRequestException);
     });
   });

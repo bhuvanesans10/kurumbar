@@ -4,29 +4,23 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  MaxLength,
   MinLength,
 } from "class-validator";
-import { Transform } from "class-transformer";
 import { NewsCategory } from "src/prisma/generated/enums";
-
-const TrimString = () =>
-  Transform(({ value }) =>
-    typeof value === "string"
-      ? value.trim() === ""
-        ? undefined
-        : value.trim()
-      : value,
-  );
+import { TrimString } from "src/common/decorators/trim-string.decorator";
 
 export class CreateNewsDto {
   @IsNotEmpty()
   @IsString()
-  @MinLength(2)
+  @MinLength(3)
+  @MaxLength(200)
   @TrimString()
   titleTa!: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(200)
   @TrimString()
   titleEn?: string;
 
@@ -37,16 +31,19 @@ export class CreateNewsDto {
   @IsNotEmpty()
   @IsString()
   @MinLength(5)
+  @MaxLength(1000)
   @TrimString()
   summaryTa!: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(1000)
   @TrimString()
   summaryEn?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(5000)
   @TrimString()
   content?: string;
 
@@ -57,11 +54,13 @@ export class CreateNewsDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   @TrimString()
   eventDate?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(160)
   @TrimString()
   eventLocation?: string;
 

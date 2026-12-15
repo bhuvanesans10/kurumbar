@@ -34,14 +34,17 @@ export class JobsService {
     return job;
   }
 
-  async findAll(query: QueryJobsDto) {
+  async findAll(query: QueryJobsDto, isAdmin: boolean = false) {
     const page = query.page && query.page > 0 ? query.page : 1;
-    const limit = query.limit && query.limit > 0 ? query.limit : 20;
+    const limit =
+      query.limit && query.limit > 0 ? Math.min(query.limit, 100) : 20;
     const skip = (page - 1) * limit;
 
     const where: Prisma.JobPostingWhereInput = {};
 
-    if (query.status) {
+    if (isAdmin && query.includeAll && !query.status) {
+      // Admin browsing all job statuses
+    } else if (query.status) {
       where.status = query.status;
     } else {
       where.status = JobStatus.ACTIVE;
@@ -110,5 +113,12 @@ export class JobsService {
 
     this.logger.log(`Updated job ${id} status to ${status}`);
     return updated;
+  }
+
+  async remove(id: string) {
+    await this.findById(id);
+    await this.prisma.jobPosting.delete({ where: { id } });
+    this.logger.log(`Deleted job posting ${id}`);
+    return { deleted: true, id };
   }
 }

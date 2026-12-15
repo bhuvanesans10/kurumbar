@@ -3,18 +3,29 @@ import {
   Get,
   Post,
   Patch,
+  Delete,
   Body,
   Param,
   Query,
+  Req,
   HttpCode,
   HttpStatus,
 } from "@nestjs/common";
-import { ApiTags, ApiOperation, ApiResponse } from "@nestjs/swagger";
+import {
+  ApiBearerAuth,
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+} from "@nestjs/swagger";
 import { JobsService } from "./jobs.service";
 import { CreateJobDto } from "./dto/create-job.dto";
 import { UpdateJobStatusDto } from "./dto/update-job-status.dto";
 import { QueryJobsDto } from "./dto/query-jobs.dto";
 import { Public } from "src/decorators/public.decorator";
+import { Roles } from "src/decorators/roles.decorator";
+import { RateLimit } from "src/decorators/rate-limit.decorator";
+import { AuthenticatedFastifyRequest } from "src/auth/jwt-auth.guard";
+import { isAdminRole } from "src/auth/auth.types";
 
 @ApiTags("Jobs")
 @Controller("jobs")
@@ -23,6 +34,7 @@ export class JobsController {
 
   @Post()
   @Public()
+  @RateLimit({ limit: 10, windowMs: 60_000 })
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: "Post a job vacancy (வேலைவாய்ப்பு பதிவு)" })
   @ApiResponse({ status: 201, description: "Job posted successfully" })
@@ -33,8 +45,11 @@ export class JobsController {
   @Get()
   @Public()
   @ApiOperation({ summary: "List job postings with filters" })
-  async findAll(@Query() query: QueryJobsDto) {
-    return this.jobsService.findAll(query);
+  async findAll(
+    @Query() query: QueryJobsDto,
+    @Req() req?: AuthenticatedFastifyRequest,
+  ) {
+    return this.jobsService.findAll(query, isAdminRole(req?.user?.role));
   }
 
   @Get(":id")
@@ -45,8 +60,18 @@ export class JobsController {
   }
 
   @Patch(":id/status")
-  @ApiOperation({ summary: "Update job posting status (Admin/Employer)" })
+  @ApiBearerAuth()
+  @Roles("SUPER_ADMIN", "MODERATOR")
+  @ApiOperation({ summary: "Update job posting status (Admin only)" })
   async updateStatus(@Param("id") id: string, @Body() dto: UpdateJobStatusDto) {
     return this.jobsService.updateStatus(id, dto.status);
+  }
+
+  @Delete(":id")
+  @ApiBearerAuth()
+  @Roles("SUPER_ADMIN", "MODERATOR")
+  @ApiOperation({ summary: "Delete job posting (Admin only)" })
+  async remove(@Param("id") id: string) {
+    return this.jobsService.remove(id);
   }
 }

@@ -1,4 +1,5 @@
 import {
+  ArgumentsHost,
   HttpException,
   HttpStatus,
   InternalServerErrorException,
@@ -6,11 +7,16 @@ import {
 import { ConfigService } from "@nestjs/config";
 import { GlobalBadRequestFilter } from "./global-exceptions";
 
+interface MockReply {
+  status: jest.Mock;
+  send: jest.Mock;
+}
+
 describe("GlobalBadRequestFilter", () => {
-  let mockConfigService: Partial<ConfigService>;
-  let mockResponse: any;
-  let mockRequest: any;
-  let mockHost: any;
+  let mockConfigService: { get: jest.Mock };
+  let mockResponse: MockReply;
+  let mockRequest: { url: string; method: string };
+  let mockHost: ArgumentsHost;
 
   beforeEach(() => {
     mockConfigService = {
@@ -27,6 +33,7 @@ describe("GlobalBadRequestFilter", () => {
 
     mockRequest = {
       url: "/api/test",
+      method: "GET",
     };
 
     mockHost = {
@@ -34,27 +41,32 @@ describe("GlobalBadRequestFilter", () => {
         getResponse: () => mockResponse,
         getRequest: () => mockRequest,
       }),
-    };
+    } as unknown as ArgumentsHost;
   });
 
   describe("Constructor", () => {
     it("should throw InternalServerErrorException if CORS_ENV is missing", () => {
       const emptyConfig = { get: jest.fn().mockReturnValue(null) };
-      expect(() => new GlobalBadRequestFilter(emptyConfig as any)).toThrow(
-        InternalServerErrorException,
-      );
+      expect(
+        () =>
+          new GlobalBadRequestFilter(emptyConfig as unknown as ConfigService),
+      ).toThrow(InternalServerErrorException);
     });
 
     it("should set corsEnv when CORS_ENV is present", () => {
-      const filter = new GlobalBadRequestFilter(mockConfigService as any);
+      const filter = new GlobalBadRequestFilter(
+        mockConfigService as unknown as ConfigService,
+      );
       expect(filter).toBeDefined();
     });
   });
 
   describe("catch - HttpException", () => {
-    it("handles HttpException in DEV environment with timestamp and path", () => {
+    it("handles object HttpException in DEV environment with timestamp and path", () => {
       mockConfigService.get = jest.fn().mockReturnValue("DEV");
-      const filter = new GlobalBadRequestFilter(mockConfigService as any);
+      const filter = new GlobalBadRequestFilter(
+        mockConfigService as unknown as ConfigService,
+      );
 
       const exception = new HttpException(
         { message: "Invalid payload", error: "Bad Request" },
@@ -66,6 +78,7 @@ describe("GlobalBadRequestFilter", () => {
       expect(mockResponse.status).toHaveBeenCalledWith(400);
       expect(mockResponse.send).toHaveBeenCalledWith(
         expect.objectContaining({
+          statusCode: 400,
           message: "Invalid payload",
           error: "Bad Request",
           path: "/api/test",
@@ -74,9 +87,31 @@ describe("GlobalBadRequestFilter", () => {
       );
     });
 
+    it("handles string-payload HttpException (e.g. 429) cleanly without character spreading", () => {
+      mockConfigService.get = jest.fn().mockReturnValue("PROD");
+      const filter = new GlobalBadRequestFilter(
+        mockConfigService as unknown as ConfigService,
+      );
+
+      const exception = new HttpException(
+        "Rate limit exceeded",
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+
+      filter.catch(exception, mockHost);
+
+      expect(mockResponse.status).toHaveBeenCalledWith(429);
+      expect(mockResponse.send).toHaveBeenCalledWith({
+        statusCode: 429,
+        message: "Rate limit exceeded",
+      });
+    });
+
     it("handles HttpException in PROD environment without extra debug info", () => {
       mockConfigService.get = jest.fn().mockReturnValue("PROD");
-      const filter = new GlobalBadRequestFilter(mockConfigService as any);
+      const filter = new GlobalBadRequestFilter(
+        mockConfigService as unknown as ConfigService,
+      );
 
       const exception = new HttpException(
         { message: "Forbidden resource" },
@@ -87,6 +122,7 @@ describe("GlobalBadRequestFilter", () => {
 
       expect(mockResponse.status).toHaveBeenCalledWith(403);
       expect(mockResponse.send).toHaveBeenCalledWith({
+        statusCode: 403,
         message: "Forbidden resource",
       });
     });
@@ -95,7 +131,9 @@ describe("GlobalBadRequestFilter", () => {
   describe("catch - non-HttpException", () => {
     it("handles standard Error instance in DEV environment", () => {
       mockConfigService.get = jest.fn().mockReturnValue("DEV");
-      const filter = new GlobalBadRequestFilter(mockConfigService as any);
+      const filter = new GlobalBadRequestFilter(
+        mockConfigService as unknown as ConfigService,
+      );
 
       const error = new Error("Database connection lost");
       filter.catch(error, mockHost);
@@ -104,7 +142,7 @@ describe("GlobalBadRequestFilter", () => {
       expect(mockResponse.send).toHaveBeenCalledWith(
         expect.objectContaining({
           statusCode: 500,
-          message: "Bad Request",
+          message: "Internal Server Error",
           error: "Database connection lost",
           stack: expect.any(String),
           path: "/api/test",
@@ -115,7 +153,9 @@ describe("GlobalBadRequestFilter", () => {
 
     it("handles non-Error primitive thrown in DEV environment", () => {
       mockConfigService.get = jest.fn().mockReturnValue("DEV");
-      const filter = new GlobalBadRequestFilter(mockConfigService as any);
+      const filter = new GlobalBadRequestFilter(
+        mockConfigService as unknown as ConfigService,
+      );
 
       filter.catch("String error exception", mockHost);
 
@@ -123,7 +163,7 @@ describe("GlobalBadRequestFilter", () => {
       expect(mockResponse.send).toHaveBeenCalledWith(
         expect.objectContaining({
           statusCode: 500,
-          message: "Bad Request",
+          message: "Internal Server Error",
           error: "Unknown error",
           stack: "No stack trace available",
           path: "/api/test",
@@ -131,9 +171,11 @@ describe("GlobalBadRequestFilter", () => {
       );
     });
 
-    it("handles non-HttpException in non-DEV environment", () => {
+    it("handles non-HttpException in PROD environment without leaking stack or message", () => {
       mockConfigService.get = jest.fn().mockReturnValue("PROD");
-      const filter = new GlobalBadRequestFilter(mockConfigService as any);
+      const filter = new GlobalBadRequestFilter(
+        mockConfigService as unknown as ConfigService,
+      );
 
       const error = new Error("Internal failure");
       filter.catch(error, mockHost);
@@ -141,7 +183,7 @@ describe("GlobalBadRequestFilter", () => {
       expect(mockResponse.status).toHaveBeenCalledWith(500);
       expect(mockResponse.send).toHaveBeenCalledWith({
         statusCode: 500,
-        message: "Bad Request",
+        message: "Internal Server Error",
       });
     });
   });

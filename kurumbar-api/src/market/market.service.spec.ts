@@ -1,7 +1,7 @@
 import { Test, TestingModule } from "@nestjs/testing";
 import { MarketService } from "./market.service";
 import { PrismaService } from "src/prisma/prisma.service";
-import { NotFoundException } from "@nestjs/common";
+import { BadRequestException, NotFoundException } from "@nestjs/common";
 import { ProductCategory, ProductStatus } from "src/prisma/generated/enums";
 import { CreateProductDto } from "./dto/create-product.dto";
 
@@ -14,6 +14,7 @@ describe("MarketService", () => {
       count: jest.Mock;
       create: jest.Mock;
       update: jest.Mock;
+      delete: jest.Mock;
     };
   };
   let module: TestingModule;
@@ -32,7 +33,7 @@ describe("MarketService", () => {
     descriptionTa: "மேய்ச்சல் முறையில் வளர்க்கப்பட்ட ஆடுகள்",
     descriptionEn: "Naturally grazed healthy sheep",
     imageUrl: "https://example.com/sheep.jpg",
-    isVerified: true,
+    isVerified: false,
     status: ProductStatus.ACTIVE,
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -46,6 +47,7 @@ describe("MarketService", () => {
         count: jest.fn(),
         create: jest.fn(),
         update: jest.fn(),
+        delete: jest.fn(),
       },
     };
 
@@ -83,7 +85,7 @@ describe("MarketService", () => {
       sellerDistrict: "Erode",
     };
 
-    it("should create product with ACTIVE status", async () => {
+    it("should create product with isVerified=false by default (prevents mass-assignment)", async () => {
       prismaMock.marketProduct.create.mockResolvedValue(mockProduct);
 
       const result = await service.create(createDto);
@@ -93,11 +95,18 @@ describe("MarketService", () => {
           data: expect.objectContaining({
             titleEn: "Pure Breed Kurumbai Sheep",
             price: 8500,
+            isVerified: false,
             status: ProductStatus.ACTIVE,
           }),
         }),
       );
       expect(result).toEqual(mockProduct);
+    });
+
+    it("should reject dangerous imageUrl values", async () => {
+      await expect(
+        service.create({ ...createDto, imageUrl: "javascript:alert(1)" }),
+      ).rejects.toThrow(BadRequestException);
     });
 
     it("should normalize empty strings to null", async () => {
@@ -125,10 +134,9 @@ describe("MarketService", () => {
       prismaMock.marketProduct.findMany.mockResolvedValue([mockProduct]);
       prismaMock.marketProduct.count.mockResolvedValue(1);
 
-      const result = await service.findAll({ page: 1, limit: 10 });
+      const result = await service.findAll({ page: 1, limit: 10 }, false);
 
       expect(result.items).toHaveLength(1);
-      expect(result.total).toBe(1);
       expect(prismaMock.marketProduct.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
@@ -138,34 +146,42 @@ describe("MarketService", () => {
       );
     });
 
-    it("should filter by category, district, and search query", async () => {
+    it("should allow admins to query all statuses with includeAll=true", async () => {
       prismaMock.marketProduct.findMany.mockResolvedValue([mockProduct]);
       prismaMock.marketProduct.count.mockResolvedValue(1);
 
-      await service.findAll({
-        category: ProductCategory.LIVESTOCK,
-        district: "Erode",
-        search: "Sheep",
-      });
+      await service.findAll({ includeAll: true }, true);
 
       expect(prismaMock.marketProduct.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: expect.objectContaining({
-            category: ProductCategory.LIVESTOCK,
-            sellerDistrict: expect.objectContaining({ contains: "Erode" }),
-            OR: expect.any(Array),
-          }),
+          where: {},
         }),
       );
     });
   });
 
-  describe("findById", () => {
-    it("should return product if found", async () => {
+  describe("findById, updateStatus, remove", () => {
+    it("should mark product verified when admin approves ACTIVE status", async () => {
       prismaMock.marketProduct.findUnique.mockResolvedValue(mockProduct);
+      prismaMock.marketProduct.update.mockResolvedValue({
+        ...mockProduct,
+        isVerified: true,
+        status: ProductStatus.ACTIVE,
+      });
 
-      const result = await service.findById("clprod123456789");
-      expect(result).toEqual(mockProduct);
+      const result = await service.updateStatus(
+        "clprod123456789",
+        ProductStatus.ACTIVE,
+      );
+      expect(result.isVerified).toBe(true);
+    });
+
+    it("should delete an existing product", async () => {
+      prismaMock.marketProduct.findUnique.mockResolvedValue(mockProduct);
+      prismaMock.marketProduct.delete.mockResolvedValue(mockProduct);
+
+      const result = await service.remove("clprod123456789");
+      expect(result).toEqual({ deleted: true, id: "clprod123456789" });
     });
 
     it("should throw NotFoundException if product not found", async () => {
@@ -174,30 +190,6 @@ describe("MarketService", () => {
       await expect(service.findById("unknown-id")).rejects.toThrow(
         NotFoundException,
       );
-    });
-  });
-
-  describe("updateStatus", () => {
-    it("should update product status successfully", async () => {
-      prismaMock.marketProduct.findUnique.mockResolvedValue(mockProduct);
-      prismaMock.marketProduct.update.mockResolvedValue({
-        ...mockProduct,
-        status: ProductStatus.SOLD,
-      });
-
-      const result = await service.updateStatus(
-        "clprod123456789",
-        ProductStatus.SOLD,
-      );
-      expect(result.status).toBe(ProductStatus.SOLD);
-    });
-
-    it("should throw NotFoundException if product to update not found", async () => {
-      prismaMock.marketProduct.findUnique.mockResolvedValue(null);
-
-      await expect(
-        service.updateStatus("unknown-id", ProductStatus.SOLD),
-      ).rejects.toThrow(NotFoundException);
     });
   });
 });

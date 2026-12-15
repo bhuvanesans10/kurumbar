@@ -1,3 +1,4 @@
+import "dotenv/config";
 import "./sentry-setup/instrument";
 import * as dns from "dns";
 dns.setDefaultResultOrder("ipv4first");
@@ -188,7 +189,10 @@ async function main(
             "https://fonts.googleapis.com",
           ],
           imgSrc: ["'self'", "data:", "https:"],
-          scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'"],
+          scriptSrc:
+            isSwagger || corsEnv === "DEV"
+              ? ["'self'", "'unsafe-inline'", "'unsafe-eval'"]
+              : ["'self'"],
           connectSrc: [
             "'self'",
             "https://*.kurumbar.org",
@@ -307,7 +311,18 @@ async function bootstrap() {
     );
 
     configService = app.get(ConfigService);
-    const port = Number(configService.get<string>("PORT") ?? 3005);
+    const rawPort = configService.get<string>("PORT")?.trim();
+    const parsedPort = rawPort ? Number(rawPort) : 3005;
+    if (
+      !Number.isInteger(parsedPort) ||
+      parsedPort <= 0 ||
+      parsedPort > 65535
+    ) {
+      throw new InternalServerErrorException(
+        `Invalid PORT environment variable: "${rawPort}"`,
+      );
+    }
+    const port = parsedPort;
 
     fastifyInstance.addHook("onRequest", (req, reply, next) => {
       (req as any).startTime = Date.now();
@@ -400,6 +415,7 @@ process.on("unhandledRejection", (reason, _promise) => {
 });
 process.on("uncaughtException", (err) => {
   Logger.error("Uncaught Exception:", err, "Bootstrap");
+  process.exit(1);
 });
 
 bootstrap();

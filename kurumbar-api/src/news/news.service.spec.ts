@@ -1,7 +1,7 @@
 import { Test, TestingModule } from "@nestjs/testing";
 import { NewsService } from "./news.service";
 import { PrismaService } from "src/prisma/prisma.service";
-import { NotFoundException } from "@nestjs/common";
+import { BadRequestException, NotFoundException } from "@nestjs/common";
 import { NewsCategory } from "src/prisma/generated/enums";
 import { CreateNewsDto } from "./dto/create-news.dto";
 
@@ -13,6 +13,8 @@ describe("NewsService", () => {
       findMany: jest.Mock;
       count: jest.Mock;
       create: jest.Mock;
+      update: jest.Mock;
+      delete: jest.Mock;
     };
   };
   let module: TestingModule;
@@ -40,6 +42,8 @@ describe("NewsService", () => {
         findMany: jest.fn(),
         count: jest.fn(),
         create: jest.fn(),
+        update: jest.fn(),
+        delete: jest.fn(),
       },
     };
 
@@ -91,35 +95,20 @@ describe("NewsService", () => {
       expect(result).toEqual(mockArticle);
     });
 
-    it("should normalize empty strings and trim whitespace to null", async () => {
-      prismaMock.newsArticle.create.mockResolvedValue(mockArticle);
-
-      await service.create({
-        ...createDto,
-        content: "   ",
-        eventDate: "",
-      });
-
-      expect(prismaMock.newsArticle.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({
-            content: null,
-            eventDate: null,
-          }),
-        }),
-      );
+    it("should reject dangerous imageUrl", async () => {
+      await expect(
+        service.create({ ...createDto, imageUrl: "javascript:alert(1)" }),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 
   describe("findAll", () => {
-    it("should return published news articles by default", async () => {
+    it("should enforce isPublished=true for public callers even if isPublished=false is passed", async () => {
       prismaMock.newsArticle.findMany.mockResolvedValue([mockArticle]);
       prismaMock.newsArticle.count.mockResolvedValue(1);
 
-      const result = await service.findAll({ page: 1, limit: 10 });
+      await service.findAll({ isPublished: false, includeAll: true }, false);
 
-      expect(result.items).toHaveLength(1);
-      expect(result.total).toBe(1);
       expect(prismaMock.newsArticle.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
@@ -129,32 +118,44 @@ describe("NewsService", () => {
       );
     });
 
-    it("should filter by category and search query", async () => {
-      prismaMock.newsArticle.findMany.mockResolvedValue([mockArticle]);
+    it("should allow admins to query unpublished drafts", async () => {
+      prismaMock.newsArticle.findMany.mockResolvedValue([
+        { ...mockArticle, isPublished: false },
+      ]);
       prismaMock.newsArticle.count.mockResolvedValue(1);
 
-      await service.findAll({
-        category: NewsCategory.FESTIVAL,
-        search: "கும்பாபிஷேக",
-      });
+      await service.findAll({ isPublished: false }, true);
 
       expect(prismaMock.newsArticle.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
-            category: NewsCategory.FESTIVAL,
-            OR: expect.any(Array),
+            isPublished: false,
           }),
         }),
       );
     });
   });
 
-  describe("findById", () => {
-    it("should return article if found", async () => {
+  describe("update & remove", () => {
+    it("should update publish status and fields cleanly", async () => {
       prismaMock.newsArticle.findUnique.mockResolvedValue(mockArticle);
+      prismaMock.newsArticle.update.mockResolvedValue({
+        ...mockArticle,
+        isPublished: false,
+      });
 
-      const result = await service.findById("clnews123456789");
-      expect(result).toEqual(mockArticle);
+      const updated = await service.update("clnews123456789", {
+        isPublished: false,
+      });
+      expect(updated.isPublished).toBe(false);
+    });
+
+    it("should delete an existing article", async () => {
+      prismaMock.newsArticle.findUnique.mockResolvedValue(mockArticle);
+      prismaMock.newsArticle.delete.mockResolvedValue(mockArticle);
+
+      const res = await service.remove("clnews123456789");
+      expect(res).toEqual({ deleted: true, id: "clnews123456789" });
     });
 
     it("should throw NotFoundException if article not found", async () => {

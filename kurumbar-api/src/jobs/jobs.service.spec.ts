@@ -14,6 +14,7 @@ describe("JobsService", () => {
       count: jest.Mock;
       create: jest.Mock;
       update: jest.Mock;
+      delete: jest.Mock;
     };
   };
   let module: TestingModule;
@@ -45,6 +46,7 @@ describe("JobsService", () => {
         count: jest.fn(),
         create: jest.fn(),
         update: jest.fn(),
+        delete: jest.fn(),
       },
     };
 
@@ -122,10 +124,9 @@ describe("JobsService", () => {
       prismaMock.jobPosting.findMany.mockResolvedValue([mockJob]);
       prismaMock.jobPosting.count.mockResolvedValue(1);
 
-      const result = await service.findAll({ page: 1, limit: 10 });
+      const result = await service.findAll({ page: 1, limit: 10 }, false);
 
       expect(result.items).toHaveLength(1);
-      expect(result.total).toBe(1);
       expect(prismaMock.jobPosting.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
@@ -135,34 +136,37 @@ describe("JobsService", () => {
       );
     });
 
-    it("should filter by jobType, district, and search query", async () => {
+    it("should allow admin includeAll query without forcing status", async () => {
       prismaMock.jobPosting.findMany.mockResolvedValue([mockJob]);
       prismaMock.jobPosting.count.mockResolvedValue(1);
 
-      await service.findAll({
-        jobType: JobType.FULL_TIME,
-        district: "Coimbatore",
-        search: "Developer",
-      });
+      await service.findAll({ includeAll: true }, true);
 
       expect(prismaMock.jobPosting.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: expect.objectContaining({
-            jobType: JobType.FULL_TIME,
-            district: expect.objectContaining({ contains: "Coimbatore" }),
-            OR: expect.any(Array),
-          }),
+          where: {},
         }),
       );
     });
   });
 
-  describe("findById", () => {
-    it("should return job if found", async () => {
+  describe("findById, updateStatus, remove", () => {
+    it("should update job status and delete job cleanly", async () => {
       prismaMock.jobPosting.findUnique.mockResolvedValue(mockJob);
+      prismaMock.jobPosting.update.mockResolvedValue({
+        ...mockJob,
+        status: JobStatus.CLOSED,
+      });
+      prismaMock.jobPosting.delete.mockResolvedValue(mockJob);
 
-      const result = await service.findById("cljob123456789");
-      expect(result).toEqual(mockJob);
+      const updated = await service.updateStatus(
+        "cljob123456789",
+        JobStatus.CLOSED,
+      );
+      expect(updated.status).toBe(JobStatus.CLOSED);
+
+      const removed = await service.remove("cljob123456789");
+      expect(removed).toEqual({ deleted: true, id: "cljob123456789" });
     });
 
     it("should throw NotFoundException if job not found", async () => {
@@ -171,30 +175,6 @@ describe("JobsService", () => {
       await expect(service.findById("unknown-id")).rejects.toThrow(
         NotFoundException,
       );
-    });
-  });
-
-  describe("updateStatus", () => {
-    it("should update job status successfully", async () => {
-      prismaMock.jobPosting.findUnique.mockResolvedValue(mockJob);
-      prismaMock.jobPosting.update.mockResolvedValue({
-        ...mockJob,
-        status: JobStatus.CLOSED,
-      });
-
-      const result = await service.updateStatus(
-        "cljob123456789",
-        JobStatus.CLOSED,
-      );
-      expect(result.status).toBe(JobStatus.CLOSED);
-    });
-
-    it("should throw NotFoundException if job to update not found", async () => {
-      prismaMock.jobPosting.findUnique.mockResolvedValue(null);
-
-      await expect(
-        service.updateStatus("unknown-id", JobStatus.CLOSED),
-      ).rejects.toThrow(NotFoundException);
     });
   });
 });

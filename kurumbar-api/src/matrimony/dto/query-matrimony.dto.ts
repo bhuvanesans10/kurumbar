@@ -4,19 +4,13 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  Max,
+  MaxLength,
   Min,
 } from "class-validator";
 import { Transform, Type } from "class-transformer";
 import { Gender, MatrimonyStatus } from "src/prisma/generated/enums";
-
-const TrimString = () =>
-  Transform(({ value }) =>
-    typeof value === "string"
-      ? value.trim() === ""
-        ? undefined
-        : value.trim()
-      : value,
-  );
+import { TrimString } from "src/common/decorators/trim-string.decorator";
 
 export class QueryMatrimonyDto {
   @IsOptional()
@@ -34,16 +28,19 @@ export class QueryMatrimonyDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(120)
   @TrimString()
   kulam?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(120)
   @TrimString()
   district?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(120)
   @TrimString()
   search?: string;
 
@@ -57,5 +54,6 @@ export class QueryMatrimonyDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(100)
   limit?: number = 20;
 }

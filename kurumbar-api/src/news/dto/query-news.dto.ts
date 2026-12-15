@@ -4,19 +4,13 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  Max,
+  MaxLength,
   Min,
 } from "class-validator";
 import { Transform, Type } from "class-transformer";
 import { NewsCategory } from "src/prisma/generated/enums";
-
-const TrimString = () =>
-  Transform(({ value }) =>
-    typeof value === "string"
-      ? value.trim() === ""
-        ? undefined
-        : value.trim()
-      : value,
-  );
+import { TrimString } from "src/common/decorators/trim-string.decorator";
 
 export class QueryNewsDto {
   @IsOptional()
@@ -24,12 +18,24 @@ export class QueryNewsDto {
   category?: NewsCategory;
 
   @IsOptional()
-  @Type(() => Boolean)
+  @Transform(({ value }) =>
+    value === "true" || value === true
+      ? true
+      : value === "false" || value === false
+        ? false
+        : value,
+  )
   @IsBoolean()
-  isPublished?: boolean = true;
+  isPublished?: boolean;
+
+  @IsOptional()
+  @Transform(({ value }) => value === "true" || value === true)
+  @IsBoolean()
+  includeAll?: boolean;
 
   @IsOptional()
   @IsString()
+  @MaxLength(120)
   @TrimString()
   search?: string;
 
@@ -43,5 +49,6 @@ export class QueryNewsDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(100)
   limit?: number = 20;
 }

@@ -1,14 +1,11 @@
-import { IsNotEmpty, IsString, Matches } from "class-validator";
-import { Transform } from "class-transformer";
-
-const TrimString = () =>
-  Transform(({ value }) =>
-    typeof value === "string"
-      ? value.trim() === ""
-        ? undefined
-        : value.trim()
-      : value,
-  );
+import {
+  IsIn,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Matches,
+} from "class-validator";
+import { TrimString } from "src/common/decorators/trim-string.decorator";
 
 export class VerifyOtpDto {
   @IsNotEmpty()
@@ -27,4 +24,8 @@ export class VerifyOtpDto {
   })
   @TrimString()
   otp!: string;
+
+  @IsOptional()
+  @IsIn(["REGISTRATION", "LOGIN"])
+  purpose?: "REGISTRATION" | "LOGIN";
 }

@@ -1,15 +1,16 @@
-import { IsEnum, IsInt, IsOptional, IsString, Min } from "class-validator";
+import {
+  IsBoolean,
+  IsEnum,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+} from "class-validator";
 import { Transform, Type } from "class-transformer";
-import { JobType, JobStatus } from "src/prisma/generated/enums";
-
-const TrimString = () =>
-  Transform(({ value }) =>
-    typeof value === "string"
-      ? value.trim() === ""
-        ? undefined
-        : value.trim()
-      : value,
-  );
+import { JobStatus, JobType } from "src/prisma/generated/enums";
+import { TrimString } from "src/common/decorators/trim-string.decorator";
 
 export class QueryJobsDto {
   @IsOptional()
@@ -21,12 +22,19 @@ export class QueryJobsDto {
   status?: JobStatus;
 
   @IsOptional()
+  @Transform(({ value }) => value === "true" || value === true)
+  @IsBoolean()
+  includeAll?: boolean;
+
+  @IsOptional()
   @IsString()
+  @MaxLength(120)
   @TrimString()
   district?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(120)
   @TrimString()
   search?: string;
 
@@ -40,5 +48,6 @@ export class QueryJobsDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(100)
   limit?: number = 20;
 }

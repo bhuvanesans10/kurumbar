@@ -1,26 +1,7 @@
 export const excludedControllers = [
   "HealthController",
-  "WebAuthController",
-  "MobileAuthController",
-  "SuperAuthController",
-  "PaymentGatewayWebhooksController",
-  "InternalDocumentUpdateWebhooksController",
-  "SupportChatGenieBotWebhooksController",
-  "DemoEnvironmentWebhooksController",
-  "ServiceInfoController",
-  "MerchantOnboardingWebhooksController",
-  "AutoAgenticApprovalWebhooksController",
-  "DocumentVerificationWebhookController",
-  "AppQrRedirectsController",
-  "RestaurantInternalController",
-  "MenuAssistanceController",
-  "RestaurantInvoicesAndDocumentsWebhookController",
-  "McpController",
-  "InfraController",
-  "PlivoWebhooksController",
-  "LiveKitWebhooksController",
-  "PrometheusController",
-  "DigiLockerWebhooksController",
+  "AuthController",
+  "OtpController",
 ];
 
 export function shouldExcludeLog(controllerName: string): boolean {
@@ -28,7 +9,14 @@ export function shouldExcludeLog(controllerName: string): boolean {
   return excludedControllers.includes(controllerName);
 }
 
-export const excludedRoutes = ["/health", "/_health", "/ping", "/metrics"];
+export const excludedRoutes = [
+  "/health",
+  "/_health",
+  "/ping",
+  "/metrics",
+  "/auth/",
+  "/otp/",
+];
 
 export function shouldExcludeLogByUrl(url: string): boolean {
   if (!url) return false;

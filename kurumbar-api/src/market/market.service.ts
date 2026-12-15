@@ -4,6 +4,7 @@ import { CreateProductDto } from "./dto/create-product.dto";
 import { QueryMarketDto } from "./dto/query-market.dto";
 import { ProductStatus } from "src/prisma/generated/enums";
 import { Prisma } from "src/prisma/generated/client";
+import { validateMediaUrl } from "src/common/utils/media-url.util";
 
 @Injectable()
 export class MarketService {
@@ -12,6 +13,10 @@ export class MarketService {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(dto: CreateProductDto) {
+    const imageUrl = validateMediaUrl(dto.imageUrl, "imageUrl", {
+      allowPdf: false,
+    });
+
     const product = await this.prisma.marketProduct.create({
       data: {
         titleTa: dto.titleTa.trim(),
@@ -25,8 +30,8 @@ export class MarketService {
         location: dto.location?.trim() || null,
         descriptionTa: dto.descriptionTa?.trim() || null,
         descriptionEn: dto.descriptionEn?.trim() || null,
-        imageUrl: dto.imageUrl?.trim() || null,
-        isVerified: dto.isVerified ?? true,
+        imageUrl,
+        isVerified: false,
         status: ProductStatus.ACTIVE,
       },
     });
@@ -37,14 +42,17 @@ export class MarketService {
     return product;
   }
 
-  async findAll(query: QueryMarketDto) {
+  async findAll(query: QueryMarketDto, isAdmin: boolean = false) {
     const page = query.page && query.page > 0 ? query.page : 1;
-    const limit = query.limit && query.limit > 0 ? query.limit : 20;
+    const limit =
+      query.limit && query.limit > 0 ? Math.min(query.limit, 100) : 20;
     const skip = (page - 1) * limit;
 
     const where: Prisma.MarketProductWhereInput = {};
 
-    if (query.status) {
+    if (isAdmin && query.includeAll && !query.status) {
+      // Admin browsing all statuses
+    } else if (query.status) {
       where.status = query.status;
     } else {
       where.status = ProductStatus.ACTIVE;
@@ -110,10 +118,20 @@ export class MarketService {
 
     const updated = await this.prisma.marketProduct.update({
       where: { id },
-      data: { status },
+      data: {
+        status,
+        isVerified: status === ProductStatus.ACTIVE ? true : undefined,
+      },
     });
 
     this.logger.log(`Updated product ${id} status to ${status}`);
     return updated;
+  }
+
+  async remove(id: string) {
+    await this.findById(id);
+    await this.prisma.marketProduct.delete({ where: { id } });
+    this.logger.log(`Deleted market product ${id}`);
+    return { deleted: true, id };
   }
 }

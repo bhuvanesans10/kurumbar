@@ -1,18 +1,18 @@
+import "dotenv/config";
 import * as Sentry from "@sentry/nestjs";
 import { nodeProfilingIntegration } from "@sentry/profiling-node";
 
-const dsn = process.env.PROJECT_SENTRY_DSN;
+const dsn = process.env.PROJECT_SENTRY_DSN?.trim();
 
-if (dsn) {
-  // Ensure to call this before requiring any other modules!
+if (dsn && dsn !== "your value here") {
+  const rawRate = parseFloat(process.env.SENTRY_TRACES_SAMPLE_RATE || "0.1");
+  const tracesSampleRate =
+    Number.isFinite(rawRate) && rawRate >= 0 && rawRate <= 1 ? rawRate : 0.1;
+
   Sentry.init({
-    dsn: process.env.PROJECT_SENTRY_DSN,
+    dsn,
     integrations: [nodeProfilingIntegration()],
-    // Tracing — configurable per environment (dev=0.3, staging=0.2, prod=0.1)
-    tracesSampleRate: parseFloat(
-      process.env.SENTRY_TRACES_SAMPLE_RATE || "0.1",
-    ),
-    // Profiling disabled to prevent CPU overhead. Enable temporarily for perf debugging.
+    tracesSampleRate,
     profilesSampleRate: 0.0,
   });
 }

@@ -1,7 +1,9 @@
 import { PrismaClient } from "../src/prisma/generated/client";
 import { PrismaPg } from "@prisma/adapter-pg";
+import * as crypto from "crypto";
 import "dotenv/config";
 import {
+  AdminRole,
   Gender,
   MatrimonyStatus,
   ProductCategory,
@@ -10,6 +12,12 @@ import {
   JobStatus,
   NewsCategory,
 } from "../src/prisma/generated/enums";
+
+function hashAdminPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const derived = crypto.scryptSync(password, salt, 64).toString("hex");
+  return `scrypt$${salt}$${derived}`;
+}
 
 const primaryUrl = process.env.POSTGRES_PRIMARY_DB_URL;
 if (!primaryUrl) {
@@ -21,7 +29,38 @@ const prisma = new PrismaClient({
 });
 
 async function main() {
-  console.log("🌱 Starting Kurumbar Community Platform database seeding...");
+  console.log("Starting Kurumbar Community Platform database seeding...");
+
+  // 0. Seed Admin User from environment variables (no hardcoded credentials)
+  const adminEmail = process.env.ADMIN_SEED_EMAIL?.trim().toLowerCase();
+  const adminPassword = process.env.ADMIN_SEED_PASSWORD?.trim();
+  if (
+    adminEmail &&
+    adminPassword &&
+    adminEmail !== "your value here" &&
+    adminPassword !== "your value here"
+  ) {
+    console.log(`Seeding SUPER_ADMIN account for ${adminEmail}...`);
+    await prisma.adminUser.upsert({
+      where: { email: adminEmail },
+      update: {
+        passwordHash: hashAdminPassword(adminPassword),
+        isActive: true,
+        role: AdminRole.SUPER_ADMIN,
+      },
+      create: {
+        email: adminEmail,
+        passwordHash: hashAdminPassword(adminPassword),
+        name: "Kurumbar State Admin",
+        role: AdminRole.SUPER_ADMIN,
+        isActive: true,
+      },
+    });
+  } else {
+    console.warn(
+      "Skipping AdminUser seed: set ADMIN_SEED_EMAIL and ADMIN_SEED_PASSWORD in .env to provision an admin user.",
+    );
+  }
 
   // 1. Seed Matrimony Profiles
   console.log("💍 Seeding Matrimony Profiles...");
@@ -55,8 +94,34 @@ async function main() {
       horoscopeDate: "15.10.2025",
       horoscopeUrl: "/images/realistic/temple_heritage.jpg",
       horoscopeFileName: "anandhakumar_jathagam.jpg",
-      rasiChart: ["", "சூ பு", "சந் சு", "ல", "", "ரா", "", "சனி", "", "", "குரு", "செ கே"],
-      navamsamChart: ["", "குரு", "ல சந்", "", "சூ", "", "பு", "செ", "சனி", "", "ரா", "சு கே"],
+      rasiChart: [
+        "",
+        "சூ பு",
+        "சந் சு",
+        "ல",
+        "",
+        "ரா",
+        "",
+        "சனி",
+        "",
+        "",
+        "குரு",
+        "செ கே",
+      ],
+      navamsamChart: [
+        "",
+        "குரு",
+        "ல சந்",
+        "",
+        "சூ",
+        "",
+        "பு",
+        "செ",
+        "சனி",
+        "",
+        "ரா",
+        "சு கே",
+      ],
       expectations: "குடும்ப பாங்கான, பட்டதாரி குறும்பர் சமுதாய மணமகள் தேவை.",
       status: MatrimonyStatus.APPROVED,
       approvedAt: new Date("2025-10-16T09:00:00Z"),
@@ -90,8 +155,34 @@ async function main() {
       horoscopeDate: "18.10.2025",
       horoscopeUrl: "/images/realistic/temple_heritage.jpg",
       horoscopeFileName: "pavithra_jathagam.jpg",
-      rasiChart: ["", "", "சனி", "குரு ரா", "", "சு", "சூ பு", "சந்", "ல", "செ கே", "", ""],
-      navamsamChart: ["", "ரா", "", "சூ", "குரு", "சந்", "", "ல சு", "பு", "சனி", "செ கே", ""],
+      rasiChart: [
+        "",
+        "",
+        "சனி",
+        "குரு ரா",
+        "",
+        "சு",
+        "சூ பு",
+        "சந்",
+        "ல",
+        "செ கே",
+        "",
+        "",
+      ],
+      navamsamChart: [
+        "",
+        "ரா",
+        "",
+        "சூ",
+        "குரு",
+        "சந்",
+        "",
+        "ல சு",
+        "பு",
+        "சனி",
+        "செ கே",
+        "",
+      ],
       expectations: "நல்ல பழக்கவழக்கம் உள்ள குறும்பர் சமுதாய வரன் தேவை.",
       status: MatrimonyStatus.APPROVED,
       approvedAt: new Date("2025-10-19T10:30:00Z"),
@@ -125,8 +216,34 @@ async function main() {
       horoscopeDate: "20.10.2025",
       horoscopeUrl: "/images/realistic/temple_heritage.jpg",
       horoscopeFileName: "sakthivel_jathagam.jpg",
-      rasiChart: ["சு கே", "", "", "", "ல", "", "ரா", "", "", "குரு", "சந் பு", "சூ செ சனி"],
-      navamsamChart: ["சனி", "", "சு", "ரா", "ல", "", "பு", "", "குரு", "கே", "சந்", "சூ செ"],
+      rasiChart: [
+        "சு கே",
+        "",
+        "",
+        "",
+        "ல",
+        "",
+        "ரா",
+        "",
+        "",
+        "குரு",
+        "சந் பு",
+        "சூ செ சனி",
+      ],
+      navamsamChart: [
+        "சனி",
+        "",
+        "சு",
+        "ரா",
+        "ல",
+        "",
+        "பு",
+        "",
+        "குரு",
+        "கே",
+        "சந்",
+        "சூ செ",
+      ],
       expectations: "மருத்துவர் அல்லது உயர் கல்வி பயின்ற மணமகள்.",
       status: MatrimonyStatus.APPROVED,
       approvedAt: new Date("2025-10-21T11:00:00Z"),
@@ -160,8 +277,34 @@ async function main() {
       horoscopeDate: "22.10.2025",
       horoscopeUrl: "/images/realistic/temple_heritage.jpg",
       horoscopeFileName: "deepika_jathagam.jpg",
-      rasiChart: ["", "", "குரு சனி", "ல ரா", "", "", "சந் செ", "சூ பு", "சு", "கே", "", ""],
-      navamsamChart: ["", "சந்", "சனி", "ல", "ரா", "", "குரு", "சு", "", "பு செ", "கே", "சூ"],
+      rasiChart: [
+        "",
+        "",
+        "குரு சனி",
+        "ல ரா",
+        "",
+        "",
+        "சந் செ",
+        "சூ பு",
+        "சு",
+        "கே",
+        "",
+        "",
+      ],
+      navamsamChart: [
+        "",
+        "சந்",
+        "சனி",
+        "ல",
+        "ரா",
+        "",
+        "குரு",
+        "சு",
+        "",
+        "பு செ",
+        "கே",
+        "சூ",
+      ],
       expectations: "பொறியாளர் அல்லது அரசுப் பணி மணமகன் தேவை.",
       status: MatrimonyStatus.APPROVED,
       approvedAt: new Date("2025-10-23T08:15:00Z"),
@@ -195,8 +338,34 @@ async function main() {
       horoscopeDate: "12.10.2025",
       horoscopeUrl: "/images/realistic/temple_heritage.jpg",
       horoscopeFileName: "manoj_jathagam.jpg",
-      rasiChart: ["", "சனி", "", "", "", "ல சந் செ ரா", "", "சூ சு", "பு", "", "", "குரு கே"],
-      navamsamChart: ["", "ரா", "சூ குரு சனி", "சு", "", "ல", "சந்", "கே", "", "பு செ", "", ""],
+      rasiChart: [
+        "",
+        "சனி",
+        "",
+        "",
+        "",
+        "ல சந் செ ரா",
+        "",
+        "சூ சு",
+        "பு",
+        "",
+        "",
+        "குரு கே",
+      ],
+      navamsamChart: [
+        "",
+        "ரா",
+        "சூ குரு சனி",
+        "சு",
+        "",
+        "ல",
+        "சந்",
+        "கே",
+        "",
+        "பு செ",
+        "",
+        "",
+      ],
       expectations: "நல்ல குடும்ப பாங்கான பட்டதாரி மணமகள் தேவை.",
       status: MatrimonyStatus.PENDING,
       approvedAt: null,
@@ -204,10 +373,14 @@ async function main() {
   ];
 
   for (const p of matrimonyProfiles) {
+    const profileWithFlag = {
+      ...p,
+      hasHoroscope: Boolean(p.horoscopeUrl && p.horoscopeUrl.trim().length > 0),
+    };
     await prisma.matrimonyProfile.upsert({
       where: { profileId: p.profileId },
-      update: p,
-      create: p,
+      update: profileWithFlag,
+      create: profileWithFlag,
     });
   }
 
