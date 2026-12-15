@@ -51,31 +51,42 @@ model Member {
 }
 
 model MatrimonyProfile {
-  id           String          @id @default(cuid())
-  profileId    String          @unique
-  nameTa       String
-  nameEn       String
-  gender       Gender
-  age          Int
-  dob          String?
-  height       String?
-  education    String
-  profession   String
-  income       String?
-  kulam        String
-  subKulam     String?
-  raasi        String?
-  nakshatram   String?
-  district     String
-  city         String?
-  fatherName   String?
-  motherName   String?
-  contactPhone String
-  photoUrl     String?
-  expectations String?
-  status       MatrimonyStatus @default(PENDING)
-  createdAt    DateTime        @default(now())
-  updatedAt    DateTime        @updatedAt
+  id                String          @id @default(cuid())
+  profileId         String          @unique
+  nameTa            String
+  nameEn            String
+  gender            Gender
+  age               Int
+  dob               String?
+  birthTime         String?
+  height            String?
+  education         String
+  profession        String
+  income            String?
+  kulam             String
+  subKulam          String?
+  kuladeivam        String?
+  raasi             String?
+  nakshatram        String?
+  lagnam            String?
+  dosham            String?
+  siblings          String?
+  district          String
+  city              String?
+  fatherName        String?
+  motherName        String?
+  contactPhone      String
+  photoUrl          String?
+  horoscopeDate     String?
+  horoscopeUrl      String?
+  horoscopeFileName String?
+  rasiChart         Json?
+  navamsamChart     Json?
+  expectations      String?
+  status            MatrimonyStatus @default(PENDING)
+  approvedAt        DateTime?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
 
   @@index([gender])
   @@index([kulam])
