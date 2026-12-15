@@ -1,5 +1,5 @@
 "use client";
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import {
   ShieldCheck,
   Users,
@@ -18,7 +18,17 @@ import {
   AlertTriangle,
   Award,
   Lock,
+  FileText,
+  PhoneCall,
+  Calendar,
+  X,
 } from 'lucide-react'
+import {
+  MatrimonyBiodataProfile,
+  formatTamilShortDate,
+  getDisplayPhone,
+} from '@/lib/matrimonyBiodata'
+import MatrimonyBiodataSheet from '@/components/MatrimonyBiodataSheet'
 
 // Demo Admin Credentials
 const ADMIN_CREDENTIALS = {
@@ -153,6 +163,87 @@ const INITIAL_APPLICATIONS: MemberApplication[] = [
   },
 ]
 
+const INITIAL_MATRIMONY_MODERATION: MatrimonyBiodataProfile[] = [
+  {
+    id: 'KMP-M-105',
+    profileId: 'KMP-M-105',
+    nameTa: 'Dr. மனோஜ் V',
+    nameEn: 'Dr. Manoj V',
+    gender: 'MALE',
+    age: 27,
+    dob: '13.11.1998',
+    birthTime: '01:35 AM',
+    height: '5.6 ft',
+    education: 'MASTER IN PHYSIOTHERAPY (MPT)',
+    profession: 'OWN CLINIC AT NARASIMHANAICKENPALAYAM, COIMBATORE',
+    income: '1,00,000/-',
+    kulam: 'வேப்பங்குளம் (Veppankulam)',
+    subKulam: null,
+    kuladeivam: 'ஸ்ரீ வீரப்பத்திர சுவாமி',
+    raasi: 'சிம்மம்',
+    nakshatram: 'பூரம்',
+    lagnam: 'சிம்மம்',
+    dosham: 'இல்லை',
+    siblings: 'மூத்த சகோதரி',
+    district: 'கோயம்புத்தூர் (Coimbatore)',
+    city: 'கோயம்புத்தூர்',
+    fatherName: 'S. விவேகானந்தன்',
+    motherName: 'V. நிர்மலா',
+    contactPhone: '9865341289',
+    maskedPhone: '98653*****',
+    isPhoneVisible: false,
+    hasHoroscope: true,
+    photoUrl: '/images/realistic/groom_anandhakumar.jpg',
+    horoscopeDate: '12.10.2025',
+    horoscopeUrl: '/images/realistic/temple_heritage.jpg',
+    horoscopeFileName: 'manoj_jathagam.jpg',
+    rasiChart: ['', 'சனி', '', '', '', 'ல சந் செ ரா', '', 'சூ சு', 'பு', '', '', 'குரு கே'],
+    navamsamChart: ['', 'ரா', 'சூ குரு சனி', 'சு', '', 'ல', 'சந்', 'கே', '', 'பு செ', '', ''],
+    expectations: 'நல்ல குடும்ப பாங்கான பட்டதாரி மணமகள் தேவை.',
+    status: 'PENDING',
+    approvedAt: null,
+  },
+  {
+    id: 'KMP-M-101',
+    profileId: 'KMP-M-101',
+    nameTa: 'சு. ஆனந்தகுமார்',
+    nameEn: 'S. Anandhakumar',
+    gender: 'MALE',
+    age: 28,
+    dob: '14.05.1998',
+    birthTime: '06:45 AM',
+    height: '5.9 ft',
+    education: 'B.Tech Information Technology',
+    profession: 'Senior Software Engineer (TCS, Chennai)',
+    income: '1,15,000/-',
+    kulam: 'செல்ல குலம் (Chella Kulam)',
+    subKulam: 'பெரியான குலம்',
+    kuladeivam: 'ஸ்ரீ வீரப்பத்திர சுவாமி — அந்தியூர்',
+    raasi: 'ரிஷபம்',
+    nakshatram: 'ரோகிணி',
+    lagnam: 'மிதுனம்',
+    dosham: 'இல்லை',
+    siblings: 'ஒரு இளைய சகோதரி',
+    district: 'ஈரோடு (Erode)',
+    city: 'அந்தியூர்',
+    fatherName: 'கே. சுப்பிரமணியன்',
+    motherName: 'சு. சாந்தி',
+    contactPhone: '9443212345',
+    maskedPhone: '94432*****',
+    isPhoneVisible: true,
+    hasHoroscope: true,
+    photoUrl: '/images/realistic/groom_karthikeyan.jpg',
+    horoscopeDate: '15.10.2025',
+    horoscopeUrl: '/images/realistic/temple_heritage.jpg',
+    horoscopeFileName: 'anandhakumar_jathagam.jpg',
+    rasiChart: ['', 'சூ பு', 'சந் சு', 'ல', '', 'ரா', '', 'சனி', '', '', 'குரு', 'செ கே'],
+    navamsamChart: ['', 'குரு', 'ல சந்', '', 'சூ', '', 'பு', 'செ', 'சனி', '', 'ரா', 'சு கே'],
+    expectations: 'பட்டதாரி மணமகள் தேவை.',
+    status: 'APPROVED',
+    approvedAt: '2025-10-16T09:00:00Z',
+  },
+]
+
 export default function App() {
   // Authentication State
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false)
@@ -173,6 +264,15 @@ export default function App() {
   const [districtFilter, setDistrictFilter] = useState<string>('ALL')
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'>('ALL')
   const [selectedApp, setSelectedApp] = useState<MemberApplication | null>(null)
+  const [matrimonyProfiles, setMatrimonyProfiles] = useState<MatrimonyBiodataProfile[]>(
+    INITIAL_MATRIMONY_MODERATION,
+  )
+  const [matrimonyStatusFilter, setMatrimonyStatusFilter] = useState<
+    'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'
+  >('ALL')
+  const [selectedMatrimony, setSelectedMatrimony] =
+    useState<MatrimonyBiodataProfile | null>(null)
+  const [matrimonyActionId, setMatrimonyActionId] = useState<string | null>(null)
 
   // Quick Notification Toast
   const [toastMessage, setToastMessage] = useState<string>('')
@@ -180,6 +280,76 @@ export default function App() {
   const showToast = (msg: string) => {
     setToastMessage(msg)
     setTimeout(() => setToastMessage(''), 4000)
+  }
+
+  useEffect(() => {
+    const fetchLiveMatrimony = async () => {
+      try {
+        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3005/api'
+        const res = await fetch(`${apiUrl}/matrimony?includeAll=true&limit=100`)
+        if (res.ok) {
+          const data = (await res.json()) as { items?: MatrimonyBiodataProfile[] }
+          if (data.items && Array.isArray(data.items) && data.items.length > 0) {
+            setMatrimonyProfiles(data.items)
+          }
+        }
+      } catch (err) {
+        console.warn('Admin live matrimony fetch failed, using fallback:', err)
+      }
+    }
+    void fetchLiveMatrimony()
+  }, [])
+
+  const handleUpdateMatrimonyStatus = async (
+    profile: MatrimonyBiodataProfile,
+    newStatus: 'APPROVED' | 'REJECTED',
+  ) => {
+    if (newStatus === 'APPROVED' && !profile.hasHoroscope) {
+      showToast('ஜாதகம் பதிவேற்றம் செய்யாத வரனை அங்கீகரிக்க முடியாது (Horoscope required).')
+      return
+    }
+    setMatrimonyActionId(profile.id)
+    let updated: MatrimonyBiodataProfile | null = null
+    try {
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3005/api'
+      const res = await fetch(`${apiUrl}/matrimony/${encodeURIComponent(profile.id)}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: newStatus }),
+      })
+      if (res.ok) {
+        updated = (await res.json()) as MatrimonyBiodataProfile
+      } else {
+        const errBody = (await res.json().catch(() => ({}))) as { message?: string }
+        if (errBody.message) {
+          showToast(errBody.message)
+          setMatrimonyActionId(null)
+          return
+        }
+      }
+    } catch {
+      // Offline fallback update below
+    }
+
+    const finalProfile: MatrimonyBiodataProfile = updated || {
+      ...profile,
+      status: newStatus,
+      isPhoneVisible: newStatus === 'APPROVED' && profile.hasHoroscope,
+      approvedAt: newStatus === 'APPROVED' ? new Date().toISOString() : null,
+    }
+
+    setMatrimonyProfiles((prev) =>
+      prev.map((item) => (item.id === profile.id ? finalProfile : item)),
+    )
+    if (selectedMatrimony?.id === profile.id) {
+      setSelectedMatrimony(finalProfile)
+    }
+    showToast(
+      newStatus === 'APPROVED'
+        ? `வரன் ${finalProfile.nameTa} (${finalProfile.profileId}) அங்கீகரிக்கப்பட்டது! கைபேசி எண் திறக்கப்பட்டது.`
+        : `வரன் ${finalProfile.nameTa} (${finalProfile.profileId}) நிராகரிக்கப்பட்டது.`,
+    )
+    setMatrimonyActionId(null)
   }
 
   // Auto-fill demo credentials
@@ -586,7 +756,7 @@ export default function App() {
         <div className="flex gap-2 overflow-x-auto pb-2 border-b border-[#E2E8F0] no-scrollbar sm:flex-wrap">
           {[
             { id: 'members', label: 'உறுப்பினர் சரிபார்ப்பு (KYC)', icon: UserCheck, count: applications.filter(a => a.status === 'PENDING').length },
-            { id: 'matrimony', label: 'வரன் அமைப்பாளர் (Matrimony)', icon: Heart, count: 4 },
+            { id: 'matrimony', label: 'வரன் அமைப்பாளர் (Matrimony)', icon: Heart, count: matrimonyProfiles.filter(m => m.status === 'PENDING').length },
             { id: 'marketplace', label: 'சந்தை & கைவினை (Market)', icon: Store, count: 2 },
             { id: 'broadcast', label: 'அறிவிப்பு பலகை (Announcements)', icon: Bell, count: 3 },
           ].map((tab) => {
@@ -789,39 +959,163 @@ export default function App() {
 
         {/* TAB 2: MATRIMONY MODERATION */}
         {activeTab === 'matrimony' && (
-          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6 shadow-xs space-y-4">
-            <div className="border-b border-[#E2E8F0] pb-4">
-              <h3 className="text-lg font-black text-[#14532D]">
-                குறும்பர் சமுதாய வரன் சரிபார்ப்பு பலகை (Matrimony Moderation)
-              </h3>
-              <p className="text-xs text-[#64748B]">
-                பதிவு செய்யப்பட்ட வரன்களின் சாதி சான்றிதழ் மற்றும் குடும்ப குல விவரங்களை சரிபார்த்து வெளியிடுக.
-              </p>
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6 shadow-xs space-y-5">
+            <div className="border-b border-[#E2E8F0] pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-black text-[#14532D]">
+                  குறும்பர் சமுதாய வரன் & ஜாதக சரிபார்ப்பு பலகை (Matrimony &amp; Horoscope Approval)
+                </h3>
+                <p className="text-xs text-[#64748B] mt-0.5">
+                  பதிவேற்றிய ஜாதகத்தை சரிபார்த்து அங்கீகரித்த பிறகே வரனின் முழு கைபேசி எண் வெளியிடப்படும்.
+                </p>
+              </div>
+              <select
+                value={matrimonyStatusFilter}
+                onChange={(e) =>
+                  setMatrimonyStatusFilter(
+                    e.target.value as 'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED',
+                  )
+                }
+                className="px-3 py-2 rounded-xl border border-[#CBD5E1] text-xs font-bold text-[#1E293B] bg-white outline-hidden"
+              >
+                <option value="ALL">அனைத்து நிலைகள் (All)</option>
+                <option value="PENDING">நிலுவையில் (Pending)</option>
+                <option value="APPROVED">அங்கீகரிக்கப்பட்டது (Approved)</option>
+                <option value="REJECTED">நிராகரிக்கப்பட்டது (Rejected)</option>
+              </select>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {[
-                { name: 'Dr. கார்த்திகேயன் (MBBS, MD)', gender: 'GROOM (மணமகன்)', age: '28 வயது', district: 'சேலம்', kulam: 'அத்தி குலம்', verified: true },
-                { name: 'பிரியதர்ஷினி (B.E. Computer Science)', gender: 'BRIDE (மணமகள்)', age: '25 வயது', district: 'ஈரோடு', kulam: 'முல்லை குலம்', verified: true },
-                { name: 'தினேஷ் குமார் (B.Tech Agri, MBA)', gender: 'GROOM (மணமகன்)', age: '29 வயது', district: 'திருப்பூர்', kulam: 'கண்ணங்குலம்', verified: false },
-                { name: 'சௌமியா (M.Sc Maths, B.Ed)', gender: 'BRIDE (மணமகள்)', age: '24 வயது', district: 'தருமபுரி', kulam: 'செங்குலம்', verified: true },
-              ].map((m, idx) => (
-                <div key={idx} className="p-4 rounded-xl border border-[#E2E8F0] bg-[#FAFAF5] flex items-center justify-between">
-                  <div>
-                    <span className="font-extrabold text-[#14532D] text-sm block">{m.name}</span>
-                    <span className="text-xs text-[#64748B] block mt-0.5">{m.gender} • {m.age}</span>
-                    <span className="text-[11px] text-[#1E293B] block mt-1">
-                      {m.district} • {m.kulam}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => showToast(`வரன் ${m.name} சரிபார்க்கப்பட்டு அங்கீகரிக்கப்பட்டது.`)}
-                    className="px-3 py-1.5 bg-[#15803D] hover:bg-[#14532D] text-white rounded-lg text-xs font-bold"
-                  >
-                    சரிபார் ✓
-                  </button>
-                </div>
-              ))}
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {matrimonyProfiles
+                .filter(
+                  (m) =>
+                    matrimonyStatusFilter === 'ALL' || m.status === matrimonyStatusFilter,
+                )
+                .map((m) => {
+                  const unlocked =
+                    m.isPhoneVisible && m.status === 'APPROVED' && m.hasHoroscope
+                  return (
+                    <div
+                      key={m.id}
+                      className="p-4 rounded-2xl border border-[#E2E8F0] bg-[#FAFAF5] space-y-3"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-3 min-w-0">
+                          <img
+                            src={
+                              m.photoUrl ||
+                              (m.gender === 'FEMALE'
+                                ? '/images/realistic/bride_priyadarshini.jpg'
+                                : '/images/realistic/groom_karthikeyan.jpg')
+                            }
+                            alt={m.nameEn}
+                            className="w-14 h-16 rounded-xl object-cover border border-[#15803D]/30 shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-mono text-[10px] font-black px-2 py-0.5 rounded-md bg-white border border-[#CBD5E1] text-[#14532D]">
+                                {m.profileId}
+                              </span>
+                              <span
+                                className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                                  m.status === 'APPROVED'
+                                    ? 'bg-[#DCFCE7] text-[#14532D]'
+                                    : m.status === 'PENDING'
+                                    ? 'bg-[#FEF9C3] text-[#854D0E]'
+                                    : 'bg-red-100 text-red-700'
+                                }`}
+                              >
+                                {m.status === 'APPROVED'
+                                  ? '✓ அங்கீகரிக்கப்பட்டது'
+                                  : m.status === 'PENDING'
+                                  ? '⏳ சரிபார்ப்பில்'
+                                  : '✕ நிராகரிக்கப்பட்டது'}
+                              </span>
+                            </div>
+                            <span className="font-extrabold text-[#14532D] text-sm block mt-1 truncate">
+                              {m.nameTa} ({m.age} வயது)
+                            </span>
+                            <span className="text-xs text-[#475569] block truncate">
+                              {m.profession}
+                            </span>
+                            <span className="text-[11px] text-[#1E293B] block mt-0.5 truncate">
+                              {m.kulam} • {m.district}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-[#E2E8F0] font-semibold text-[#1E293B]">
+                          <Calendar className="w-3.5 h-3.5 text-[#15803D]" />
+                          ஜாதகத் தேதி: {formatTamilShortDate(m.horoscopeDate)}
+                        </span>
+                        <span
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold border ${
+                            m.hasHoroscope
+                              ? 'bg-[#DCFCE7]/60 border-[#15803D]/25 text-[#14532D]'
+                              : 'bg-red-50 border-red-200 text-red-700'
+                          }`}
+                        >
+                          <FileText className="w-3.5 h-3.5" />
+                          {m.hasHoroscope ? 'ஜாதகம் பதிவேற்றப்பட்டது' : 'ஜாதகம் இல்லை'}
+                        </span>
+                        <span
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-mono font-bold border ${
+                            unlocked
+                              ? 'bg-[#DCFCE7] border-[#15803D]/30 text-[#14532D]'
+                              : 'bg-[#FEF9C3] border-[#FACC15] text-[#854D0E]'
+                          }`}
+                        >
+                          {unlocked ? (
+                            <PhoneCall className="w-3 h-3 text-[#15803D]" />
+                          ) : (
+                            <Lock className="w-3 h-3" />
+                          )}
+                          {getDisplayPhone(m)}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#E2E8F0]">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedMatrimony(m)}
+                          className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] text-xs font-bold text-[#1E293B] cursor-pointer"
+                        >
+                          <FileText className="w-3.5 h-3.5 text-[#15803D]" />
+                          <span>A4 ஜாதகம் காண்க / பிரிண்ட்</span>
+                        </button>
+                        {m.status !== 'APPROVED' && (
+                          <button
+                            type="button"
+                            disabled={!m.hasHoroscope || matrimonyActionId === m.id}
+                            onClick={() => void handleUpdateMatrimonyStatus(m, 'APPROVED')}
+                            title={
+                              m.hasHoroscope
+                                ? 'ஜாதகம் சரிபார்த்து அங்கீகரி & போன் எண் திறக்கவும்'
+                                : 'ஜாதகம் பதிவேற்றம் செய்த பின்னரே அங்கீகரிக்க முடியும்'
+                            }
+                            className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#15803D] hover:bg-[#14532D] disabled:bg-[#94A3B8] text-white text-xs font-bold cursor-pointer disabled:cursor-not-allowed"
+                          >
+                            <CheckCircle className="w-3.5 h-3.5 text-[#FACC15]" />
+                            <span>அங்கீகரி &amp; போன் திற</span>
+                          </button>
+                        )}
+                        {m.status === 'PENDING' && (
+                          <button
+                            type="button"
+                            disabled={matrimonyActionId === m.id}
+                            onClick={() => void handleUpdateMatrimonyStatus(m, 'REJECTED')}
+                            className="min-h-[38px] inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                          >
+                            <XCircle className="w-3.5 h-3.5" />
+                            <span>மறுக்க</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
             </div>
           </div>
         )}
@@ -975,6 +1269,82 @@ export default function App() {
                 type="button"
                 onClick={() => setSelectedApp(null)}
                 className="px-4 py-2.5 border border-[#CBD5E1] rounded-xl text-xs font-bold"
+              >
+                மூடுக (Close)
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Matrimony Horoscope Review & A4 Biodata Modal */}
+      {selectedMatrimony && (
+        <div className="fixed inset-0 bg-black/65 z-50 flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-4xl w-full max-h-[94vh] flex flex-col border border-[#E2E8F0] shadow-2xl overflow-hidden my-auto">
+            <div className="flex items-center justify-between px-5 py-4 bg-[#14532D] text-white shrink-0">
+              <div className="min-w-0">
+                <h3 className="font-black text-sm sm:text-base truncate">
+                  வரன் &amp; ஜாதக சரிபார்ப்பு • {selectedMatrimony.profileId} ({selectedMatrimony.nameTa})
+                </h3>
+                <p className="text-[11px] text-white/80 truncate">
+                  {selectedMatrimony.profession} • {selectedMatrimony.district}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedMatrimony(null)}
+                aria-label="Close matrimony review modal"
+                className="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white cursor-pointer shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-4">
+              <MatrimonyBiodataSheet
+                profile={selectedMatrimony}
+                lang="ta"
+                showActions={true}
+                showUploadedHoroscope={true}
+              />
+            </div>
+
+            <div className="px-5 py-4 bg-[#FAFAF5] border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2">
+                {selectedMatrimony.status !== 'APPROVED' && (
+                  <button
+                    type="button"
+                    disabled={
+                      !selectedMatrimony.hasHoroscope ||
+                      matrimonyActionId === selectedMatrimony.id
+                    }
+                    onClick={() =>
+                      void handleUpdateMatrimonyStatus(selectedMatrimony, 'APPROVED')
+                    }
+                    className="min-h-[42px] inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-[#15803D] hover:bg-[#14532D] disabled:bg-[#94A3B8] text-white text-xs font-bold cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    <CheckCircle className="w-4 h-4 text-[#FACC15]" />
+                    <span>ஜாதகம் அங்கீகரி &amp; போன் எண் திற (Approve)</span>
+                  </button>
+                )}
+                {selectedMatrimony.status === 'PENDING' && (
+                  <button
+                    type="button"
+                    disabled={matrimonyActionId === selectedMatrimony.id}
+                    onClick={() =>
+                      void handleUpdateMatrimonyStatus(selectedMatrimony, 'REJECTED')
+                    }
+                    className="min-h-[42px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer"
+                  >
+                    <XCircle className="w-4 h-4" />
+                    <span>மறுக்க (Reject)</span>
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedMatrimony(null)}
+                className="min-h-[42px] px-4 py-2 border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] rounded-xl text-xs font-bold text-[#1E293B] cursor-pointer"
               >
                 மூடுக (Close)
               </button>
