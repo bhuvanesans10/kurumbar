@@ -13,8 +13,10 @@ import {
 } from 'lucide-react'
 import {
   DEFAULT_BIODATA_HEADER,
+  OFFICIAL_BIODATA_LOGO_URL,
   SOUTH_INDIAN_HOUSES,
   buildBiodataRows,
+  downloadBiodataPdf,
   downloadBiodataPng,
   formatTamilShortDate,
   loadSavedBiodataHeader,
@@ -118,7 +120,7 @@ export default function MatrimonyBiodataSheet({ profile }: MatrimonyBiodataSheet
     loadSavedBiodataHeader(),
   )
   const [editingHeader, setEditingHeader] = useState<boolean>(false)
-  const [isExporting, setIsExporting] = useState<'png' | 'print' | null>(null)
+  const [isExporting, setIsExporting] = useState<'pdf' | 'png' | 'print' | null>(null)
 
   const BASE_WIDTH = 794
   const BASE_HEIGHT = 1123
@@ -196,10 +198,10 @@ export default function MatrimonyBiodataSheet({ profile }: MatrimonyBiodataSheet
                   setIsExporting(null)
                 }
               }}
-              className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-xl bg-white hover:bg-[#DCFCE7]/50 border-2 border-[#15803D] text-xs font-bold text-[#14532D] cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-xl bg-white hover:bg-[#DCFCE7]/50 border border-[#CBD5E1] text-xs font-bold text-[#14532D] cursor-pointer disabled:opacity-60"
             >
               <Printer className="w-4 h-4 text-[#15803D]" />
-              <span>{isExporting === 'print' ? 'தயாராகிறது...' : 'A4 பிரிண்ட் / PDF'}</span>
+              <span>{isExporting === 'print' ? 'தயாராகிறது...' : 'A4 பிரிண்ட்'}</span>
             </button>
             <button
               type="button"
@@ -212,10 +214,26 @@ export default function MatrimonyBiodataSheet({ profile }: MatrimonyBiodataSheet
                   setIsExporting(null)
                 }
               }}
+              className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-xl bg-white hover:bg-[#DCFCE7]/50 border-2 border-[#15803D] text-xs font-bold text-[#14532D] cursor-pointer disabled:opacity-60"
+            >
+              <Download className="w-4 h-4 text-[#15803D]" />
+              <span>{isExporting === 'png' ? 'பதிவிறக்குகிறது...' : 'A4 படம் (PNG)'}</span>
+            </button>
+            <button
+              type="button"
+              disabled={isExporting !== null}
+              onClick={async () => {
+                setIsExporting('pdf')
+                try {
+                  await downloadBiodataPdf(profile, headerConfig)
+                } finally {
+                  setIsExporting(null)
+                }
+              }}
               className="inline-flex items-center gap-1.5 min-h-[38px] px-4 py-1.5 rounded-xl bg-[#15803D] hover:bg-[#14532D] text-xs font-bold text-white shadow-sm cursor-pointer disabled:opacity-60"
             >
-              <Download className="w-4 h-4 text-[#FACC15]" />
-              <span>{isExporting === 'png' ? 'பதிவிறக்குகிறது...' : 'A4 படம் (PNG)'}</span>
+              <FileText className="w-4 h-4 text-[#FACC15]" />
+              <span>{isExporting === 'pdf' ? 'PDF உருவாகிறது...' : 'A4 PDF பதிவிறக்கம்'}</span>
             </button>
           </div>
         </div>
@@ -299,12 +317,12 @@ export default function MatrimonyBiodataSheet({ profile }: MatrimonyBiodataSheet
             className="relative bg-white text-[#111827] overflow-hidden"
           >
             <div className="absolute inset-3 border border-[#E2E8F0] pointer-events-none" />
-            <div className="absolute inset-x-0 top-[170px] bottom-[240px] flex items-center justify-center pointer-events-none overflow-hidden">
+            <div className="absolute inset-x-0 top-[205px] bottom-[250px] flex items-center justify-center pointer-events-none overflow-hidden">
               <img
-                src={headerConfig.watermarkUrl}
+                src={OFFICIAL_BIODATA_LOGO_URL}
                 alt=""
                 aria-hidden="true"
-                className="w-[540px] h-[540px] object-contain opacity-[0.09] grayscale"
+                className="w-[520px] h-[520px] object-contain opacity-[0.10]"
               />
             </div>
 
@@ -313,9 +331,9 @@ export default function MatrimonyBiodataSheet({ profile }: MatrimonyBiodataSheet
                 <div className="grid grid-cols-12 items-center gap-2 pb-3 border-b border-[#CBD5E1]">
                   <div className="col-span-2 flex justify-center">
                     <img
-                      src={headerConfig.leftEmblemUrl}
-                      alt="Pastoral Emblem"
-                      className="w-[104px] h-[116px] object-contain"
+                      src={OFFICIAL_BIODATA_LOGO_URL}
+                      alt="Kurumbar Official Emblem"
+                      className="w-[112px] h-[112px] object-contain"
                     />
                   </div>
                   <div className="col-span-8 text-center space-y-1">
@@ -338,9 +356,9 @@ export default function MatrimonyBiodataSheet({ profile }: MatrimonyBiodataSheet
                   </div>
                   <div className="col-span-2 flex justify-center">
                     <img
-                      src={headerConfig.rightEmblemUrl}
-                      alt="Heritage Emblem"
-                      className="w-[104px] h-[116px] object-contain"
+                      src={OFFICIAL_BIODATA_LOGO_URL}
+                      alt="Kurumbar Official Emblem"
+                      className="w-[112px] h-[112px] object-contain"
                     />
                   </div>
                 </div>

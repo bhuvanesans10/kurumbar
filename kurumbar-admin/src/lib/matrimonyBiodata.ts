@@ -53,18 +53,20 @@ export interface BiodataHeaderConfig {
   watermarkUrl: string
 }
 
+export const OFFICIAL_BIODATA_LOGO_URL = '/brand/kurumbar-biodata-logo.png'
+
 export const DEFAULT_BIODATA_HEADER: BiodataHeaderConfig = {
   centerTitleTa: 'குறும்பர் திருமண தகவல் மையம்',
   deityInvocationTa: 'ஸ்ரீ வீரப்பத்திர சுவாமி துணை',
   regionTa: 'தமிழ்நாடு',
   contactNo: '+91 94432 12345',
   feeNoteTa: 'பதிவு கட்டணம் : இலவசம் (குறும்பர் சமுதாய நல தளம்)',
-  leftEmblemUrl: '/kurumba-aadu-concept2-pastoral-shield-transparent.png',
-  rightEmblemUrl: '/kurumba-aadu-concept1-royal-emblem-transparent.png',
-  watermarkUrl: '/kurumba-aadu-concept1-royal-emblem-transparent.png',
+  leftEmblemUrl: OFFICIAL_BIODATA_LOGO_URL,
+  rightEmblemUrl: OFFICIAL_BIODATA_LOGO_URL,
+  watermarkUrl: OFFICIAL_BIODATA_LOGO_URL,
 }
 
-export const BIODATA_HEADER_STORAGE_KEY = 'kurumbar_admin_biodata_header_config_v1'
+export const BIODATA_HEADER_STORAGE_KEY = 'kurumbar_admin_biodata_header_config_v2'
 
 export function loadSavedBiodataHeader(): BiodataHeaderConfig {
   if (typeof window === 'undefined') return DEFAULT_BIODATA_HEADER
@@ -79,9 +81,9 @@ export function loadSavedBiodataHeader(): BiodataHeaderConfig {
       regionTa: parsed.regionTa?.trim() || DEFAULT_BIODATA_HEADER.regionTa,
       contactNo: parsed.contactNo?.trim() || DEFAULT_BIODATA_HEADER.contactNo,
       feeNoteTa: parsed.feeNoteTa?.trim() || DEFAULT_BIODATA_HEADER.feeNoteTa,
-      leftEmblemUrl: parsed.leftEmblemUrl || DEFAULT_BIODATA_HEADER.leftEmblemUrl,
-      rightEmblemUrl: parsed.rightEmblemUrl || DEFAULT_BIODATA_HEADER.rightEmblemUrl,
-      watermarkUrl: parsed.watermarkUrl || DEFAULT_BIODATA_HEADER.watermarkUrl,
+      leftEmblemUrl: OFFICIAL_BIODATA_LOGO_URL,
+      rightEmblemUrl: OFFICIAL_BIODATA_LOGO_URL,
+      watermarkUrl: OFFICIAL_BIODATA_LOGO_URL,
     }
   } catch {
     return DEFAULT_BIODATA_HEADER
@@ -354,10 +356,8 @@ export async function renderBiodataToCanvas(
       ? '/images/realistic/bride_priyadarshini.jpg'
       : '/images/realistic/groom_karthikeyan.jpg'
 
-  const [leftImg, rightImg, watermarkImg, photoImg] = await Promise.all([
-    loadCanvasImage(header.leftEmblemUrl),
-    loadCanvasImage(header.rightEmblemUrl),
-    loadCanvasImage(header.watermarkUrl),
+  const [logoImg, photoImg] = await Promise.all([
+    loadCanvasImage(OFFICIAL_BIODATA_LOGO_URL),
     loadCanvasImage(profile.photoUrl || defaultPhoto),
   ])
 
@@ -367,16 +367,17 @@ export async function renderBiodataToCanvas(
   ctx.lineWidth = 3
   ctx.strokeRect(24, 24, WIDTH - 48, HEIGHT - 48)
 
-  if (watermarkImg) {
+  if (logoImg) {
     ctx.save()
-    ctx.globalAlpha = 0.09
-    ctx.filter = 'grayscale(100%)'
-    drawContainImage(ctx, watermarkImg, 250, 340, 1088, 1180)
+    ctx.globalAlpha = 0.1
+    drawContainImage(ctx, logoImg, 274, 410, 1040, 1040)
     ctx.restore()
   }
 
-  if (leftImg) drawContainImage(ctx, leftImg, 54, 48, 220, 250)
-  if (rightImg) drawContainImage(ctx, rightImg, WIDTH - 274, 48, 220, 250)
+  if (logoImg) {
+    drawContainImage(ctx, logoImg, 54, 52, 232, 232)
+    drawContainImage(ctx, logoImg, WIDTH - 286, 52, 232, 232)
+  }
 
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
@@ -551,6 +552,88 @@ export async function renderBiodataToCanvas(
   )
 
   return canvas
+}
+
+function buildA4PdfBlobFromJpeg(
+  jpegBytes: Uint8Array,
+  pixelWidth: number,
+  pixelHeight: number,
+): Blob {
+  const encoder = new TextEncoder()
+  const chunks: Uint8Array[] = []
+  const offsets: number[] = [0]
+  let currentOffset = 0
+
+  const pushBytes = (bytes: Uint8Array) => {
+    chunks.push(bytes)
+    currentOffset += bytes.length
+  }
+  const pushStr = (text: string) => {
+    pushBytes(encoder.encode(text))
+  }
+
+  pushStr('%PDF-1.4\n')
+  pushBytes(new Uint8Array([0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]))
+
+  offsets.push(currentOffset)
+  pushStr('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n')
+
+  offsets.push(currentOffset)
+  pushStr('2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n')
+
+  offsets.push(currentOffset)
+  pushStr(
+    '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n',
+  )
+
+  offsets.push(currentOffset)
+  pushStr(
+    `4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${pixelWidth} /Height ${pixelHeight} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegBytes.length} >>\nstream\n`,
+  )
+  pushBytes(jpegBytes)
+  pushStr('\nendstream\nendobj\n')
+
+  const contentStream = 'q\n595.28 0 0 841.89 0 0 cm\n/Im0 Do\nQ\n'
+  offsets.push(currentOffset)
+  pushStr(
+    `5 0 obj\n<< /Length ${contentStream.length} >>\nstream\n${contentStream}endstream\nendobj\n`,
+  )
+
+  const xrefOffset = currentOffset
+  pushStr(`xref\n0 ${offsets.length}\n`)
+  pushStr('0000000000 65535 f \n')
+  for (let i = 1; i < offsets.length; i++) {
+    pushStr(`${String(offsets[i]).padStart(10, '0')} 00000 n \n`)
+  }
+
+  pushStr(`trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`)
+
+  return new Blob(chunks as BlobPart[], { type: 'application/pdf' })
+}
+
+export async function downloadBiodataPdf(
+  profile: MatrimonyBiodataProfile,
+  header: BiodataHeaderConfig = DEFAULT_BIODATA_HEADER,
+): Promise<void> {
+  const canvas = await renderBiodataToCanvas(profile, header)
+  const jpegDataUrl = canvas.toDataURL('image/jpeg', 0.95)
+  const base64Part = jpegDataUrl.split(',')[1] || ''
+  const binaryStr = window.atob(base64Part)
+  const jpegBytes = new Uint8Array(binaryStr.length)
+  for (let i = 0; i < binaryStr.length; i++) {
+    jpegBytes[i] = binaryStr.charCodeAt(i)
+  }
+
+  const pdfBlob = buildA4PdfBlobFromJpeg(jpegBytes, canvas.width, canvas.height)
+  const blobUrl = URL.createObjectURL(pdfBlob)
+  const link = document.createElement('a')
+  const safeId = (profile.profileId || 'biodata').replace(/[^a-zA-Z0-9_-]/g, '_')
+  link.download = `${safeId}_A4_Biodata.pdf`
+  link.href = blobUrl
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 5000)
 }
 
 export async function downloadBiodataPng(
