@@ -1,4 +1,11 @@
-import { IsEnum, IsInt, IsOptional, IsString, Min } from "class-validator";
+import {
+  IsBoolean,
+  IsEnum,
+  IsInt,
+  IsOptional,
+  IsString,
+  Min,
+} from "class-validator";
 import { Transform, Type } from "class-transformer";
 import { Gender, MatrimonyStatus } from "src/prisma/generated/enums";
 
@@ -19,6 +26,11 @@ export class QueryMatrimonyDto {
   @IsOptional()
   @IsEnum(MatrimonyStatus)
   status?: MatrimonyStatus;
+
+  @IsOptional()
+  @Transform(({ value }) => value === "true" || value === true)
+  @IsBoolean()
+  includeAll?: boolean;
 
   @IsOptional()
   @IsString()

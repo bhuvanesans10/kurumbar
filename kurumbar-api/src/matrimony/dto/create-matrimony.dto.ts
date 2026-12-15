@@ -1,4 +1,7 @@
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
   IsEnum,
   IsInt,
   IsNotEmpty,
@@ -52,6 +55,11 @@ export class CreateMatrimonyDto {
   @IsOptional()
   @IsString()
   @TrimString()
+  birthTime?: string;
+
+  @IsOptional()
+  @IsString()
+  @TrimString()
   height?: string;
 
   @IsNotEmpty()
@@ -85,12 +93,32 @@ export class CreateMatrimonyDto {
   @IsOptional()
   @IsString()
   @TrimString()
+  kuladeivam?: string;
+
+  @IsOptional()
+  @IsString()
+  @TrimString()
   raasi?: string;
 
   @IsOptional()
   @IsString()
   @TrimString()
   nakshatram?: string;
+
+  @IsOptional()
+  @IsString()
+  @TrimString()
+  lagnam?: string;
+
+  @IsOptional()
+  @IsString()
+  @TrimString()
+  dosham?: string;
+
+  @IsOptional()
+  @IsString()
+  @TrimString()
+  siblings?: string;
 
   @IsNotEmpty()
   @IsString()
@@ -122,6 +150,35 @@ export class CreateMatrimonyDto {
   @IsString()
   @TrimString()
   photoUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  @TrimString()
+  horoscopeDate?: string;
+
+  @IsOptional()
+  @IsString()
+  @TrimString()
+  horoscopeUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  @TrimString()
+  horoscopeFileName?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(12)
+  @ArrayMaxSize(12)
+  @IsString({ each: true })
+  rasiChart?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(12)
+  @ArrayMaxSize(12)
+  @IsString({ each: true })
+  navamsamChart?: string[];
 
   @IsOptional()
   @IsString()
