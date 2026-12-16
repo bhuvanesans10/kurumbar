@@ -11,6 +11,7 @@ import {
 import { findKuladeivamSuggestionsForKulam } from "@/data/kulamData";
 import DateOfBirthPicker from "@/components/DateOfBirthPicker";
 import { calculateAgeFromIso, formatDobDisplay } from "@/lib/dobUtils";
+import { generateQrDataUrl, generateQrSvg } from "@/lib/qrGenerator";
 import {
   UserCheck,
   CheckCircle2,
@@ -22,6 +23,8 @@ import {
   ArrowRight,
   ArrowLeft,
   Upload,
+  Smartphone,
+  User,
 } from "lucide-react";
 
 interface MemberRegistrationProps {
@@ -624,8 +627,140 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
     }
   };
 
+  const getVerifyUrl = () => {
+    const id = getMemberId();
+    const origin =
+      typeof window !== "undefined" && window.location?.origin
+        ? window.location.origin
+        : "https://kurumbar.org";
+    return `${origin}/verify/${encodeURIComponent(id)}`;
+  };
+
+  const escapeHtml = (value: string) =>
+    value
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+
   const triggerPrint = () => {
-    window.print();
+    if (typeof window === "undefined") return;
+    const memberId = getMemberId();
+    const qrSvg = generateQrSvg(getVerifyUrl(), {
+      fgColor: "#14532D",
+      bgColor: "#FFFFFF",
+      quietZone: 2,
+    });
+    const statusLabel = (serverMember?.status || "PREVIEW").toUpperCase();
+    const origin = window.location.origin;
+    const photoSrc = formData.photoUrl.startsWith("data:")
+      ? formData.photoUrl
+      : `${origin}${formData.photoUrl || "/images/member_avatar.png"}`;
+    const logoSrc = `${origin}/brand/logo.png`;
+
+    const iframe = document.createElement("iframe");
+    iframe.style.position = "fixed";
+    iframe.style.right = "0";
+    iframe.style.bottom = "0";
+    iframe.style.width = "0";
+    iframe.style.height = "0";
+    iframe.style.border = "0";
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument || iframe.contentWindow?.document;
+    if (!doc) {
+      document.body.removeChild(iframe);
+      return;
+    }
+
+    doc.open();
+    doc.write(`<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Kurumbar Digital ID - ${escapeHtml(memberId)}</title>
+  <style>
+    @page { size: A4 portrait; margin: 16mm; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    body { margin: 0; font-family: system-ui, -apple-system, 'Noto Sans Tamil', sans-serif; background: #fff; color: #0f172a; display: flex; flex-direction: column; align-items: center; gap: 20px; }
+    .card { width: 420px; border-radius: 20px; border: 4px solid #FACC15; background: linear-gradient(135deg, #14532D, #15803D, #14532D); color: #fff; padding: 20px; overflow: hidden; }
+    .header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.2); padding-bottom: 10px; margin-bottom: 14px; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand img { width: 34px; height: 34px; background: #fff; border-radius: 8px; padding: 3px; object-fit: contain; }
+    .badge { background: #FACC15; color: #14532D; font-size: 10px; font-weight: 900; padding: 3px 8px; border-radius: 999px; }
+    .grid { display: flex; gap: 14px; align-items: center; }
+    .photo { width: 88px; height: 104px; border-radius: 12px; border: 2px solid #FACC15; object-fit: cover; background: #fff; }
+    .meta { font-size: 11px; line-height: 1.45; flex: 1; }
+    .meta .label { font-size: 9px; color: rgba(255,255,255,0.68); display: block; }
+    .footer { margin: 14px -20px -20px; padding: 12px 20px; background: rgba(0,0,0,0.25); border-top: 1px solid rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: space-between; }
+    .qr { width: 58px; height: 58px; background: #fff; padding: 3px; border-radius: 8px; }
+    .qr svg { width: 100%; height: 100%; display: block; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <div class="brand">
+        <img src="${escapeHtml(logoSrc)}" alt="Logo" />
+        <div>
+          <div style="font-weight:800;font-size:12px;">KURUMBAR COMMUNITY PLATFORM</div>
+          <div style="font-size:10px;color:#FACC15;font-weight:700;">குறும்பர் சமுதாய டிஜிட்டல் அடையாள அட்டை</div>
+        </div>
+      </div>
+      <span class="badge">${escapeHtml(statusLabel)}</span>
+    </div>
+    <div class="grid">
+      <img class="photo" src="${escapeHtml(photoSrc)}" alt="Photo" />
+      <div class="meta">
+        <span class="label">பெயர் (Name)</span>
+        <strong style="font-size:13px;">${escapeHtml(formData.nameTa)}</strong><br/>
+        <span>${escapeHtml(formData.nameEn)}</span>
+        <span class="label" style="margin-top:4px;">தந்தை / கணவர் (Father/Spouse)</span>
+        <strong>${escapeHtml(formData.fatherName)}</strong>
+        <span class="label" style="margin-top:4px;">DOB / Blood</span>
+        <strong>${escapeHtml(formatDobDisplay(formData.dob))} • ${escapeHtml(formData.bloodGroup)}</strong>
+        <span class="label" style="margin-top:4px;">மாவட்டம் (District)</span>
+        <strong>${escapeHtml(formData.district)}</strong>
+      </div>
+    </div>
+    <div class="footer">
+      <div>
+        <div style="font-size:9px;color:#FACC15;font-weight:900;">MEMBER ID NO</div>
+        <div style="font-family:monospace;font-size:16px;font-weight:900;letter-spacing:1.5px;">${escapeHtml(memberId)}</div>
+      </div>
+      <div class="qr">${qrSvg}</div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="header">
+      <span style="font-size:11px;font-weight:900;color:#FACC15;">RESIDENTIAL &amp; COMMUNITY DATA</span>
+      <span style="font-size:10px;color:rgba(255,255,255,0.75);">BACK SIDE</span>
+    </div>
+    <div class="meta">
+      <span class="label">இருப்பிட முகவரி (Address)</span>
+      <strong>${escapeHtml(formData.address)} - ${escapeHtml(formData.pincode)}</strong>
+      <span class="label" style="margin-top:8px;">குலம் / குலதெய்வம்</span>
+      <strong>${escapeHtml(formData.kulam)} • ${escapeHtml(formData.kuladeivam)}</strong>
+      <span class="label" style="margin-top:8px;">பணி / தொகுதி</span>
+      <strong>${escapeHtml(formData.jobTitle)} • ${escapeHtml(formData.constituency)}</strong>
+    </div>
+    <div class="footer" style="font-size:10px;">
+      <div>வழங்கிய தேதி: ${escapeHtml(issuedDateLabel)}<br/><strong style="color:#FACC15;">வாழ்நாள் உறுப்பினர் (Lifetime)</strong></div>
+      <div style="text-align:right;"><strong>மாநில செயலாளர்</strong><br/><span style="color:#FACC15;">தமிழ்நாடு குறும்பர் சங்கம்</span></div>
+    </div>
+  </div>
+</body>
+</html>`);
+    doc.close();
+
+    window.setTimeout(() => {
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
+      window.setTimeout(() => {
+        if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+      }, 1500);
+    }, 350);
   };
 
   return (
@@ -795,7 +930,7 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
                       {sandboxOtp && otpDeliveryMode === "SANDBOX" ? (
                         <div className="bg-[#FEF9C3] border border-[#FACC15] p-2.5 rounded-lg flex items-center justify-between text-xs">
                           <div className="flex items-center gap-2">
-                            <span className="text-base">📲</span>
+                            <Smartphone className="w-4 h-4 text-[#854D0E] shrink-0" />
                             <div>
                               <span className="font-bold text-[#854D0E] block">
                                 {isTa ? "OTP சர்வர் சோதனை குறியீடு (Sandbox OTP):" : "API Sandbox OTP Code:"}
@@ -918,24 +1053,26 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
                     <button
                       type="button"
                       onClick={() => setFormData({ ...formData, gender: "MALE" })}
-                      className={`py-2.5 px-4 rounded-xl text-xs font-bold border-2 transition-all flex items-center justify-center gap-2 ${
+                      className={`py-2.5 px-4 rounded-xl text-xs font-bold border-2 transition-all flex items-center justify-center gap-2 cursor-pointer ${
                         formData.gender === "MALE"
                           ? "border-[#15803D] bg-[#DCFCE7]/60 text-[#14532D]"
                           : "border-[#E2E8F0] text-[#475569]"
                       }`}
                     >
-                      <span>👨 ஆண் (MALE)</span>
+                      <User className="w-3.5 h-3.5" />
+                      <span>ஆண் (MALE)</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setFormData({ ...formData, gender: "FEMALE" })}
-                      className={`py-2.5 px-4 rounded-xl text-xs font-bold border-2 transition-all flex items-center justify-center gap-2 ${
+                      className={`py-2.5 px-4 rounded-xl text-xs font-bold border-2 transition-all flex items-center justify-center gap-2 cursor-pointer ${
                         formData.gender === "FEMALE"
                           ? "border-[#15803D] bg-[#DCFCE7]/60 text-[#14532D]"
                           : "border-[#E2E8F0] text-[#475569]"
                       }`}
                     >
-                      <span>👩 பெண் (FEMALE)</span>
+                      <User className="w-3.5 h-3.5" />
+                      <span>பெண் (FEMALE)</span>
                     </button>
                   </div>
                 </div>
@@ -1433,9 +1570,28 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
                             </p>
                           </div>
                         </div>
-                        <div className="bg-[#FACC15] text-[#14532D] text-[9px] font-black px-2 py-0.5 rounded-full uppercase shadow-xs">
-                          VERIFIED
-                        </div>
+                        {(() => {
+                          const rawStatus = (serverMember?.status || "PREVIEW").toUpperCase();
+                          const badgeClass =
+                            rawStatus === "APPROVED"
+                              ? "bg-[#22C55E] text-[#14532D]"
+                              : rawStatus === "PENDING"
+                                ? "bg-[#FACC15] text-[#14532D]"
+                                : "bg-white/20 text-white";
+                          const badgeLabel =
+                            rawStatus === "APPROVED"
+                              ? "VERIFIED"
+                              : rawStatus === "PENDING"
+                                ? "PENDING KYC"
+                                : "PREVIEW";
+                          return (
+                            <div
+                              className={`${badgeClass} text-[9px] font-black px-2 py-0.5 rounded-full uppercase shadow-xs`}
+                            >
+                              {badgeLabel}
+                            </div>
+                          );
+                        })()}
                       </div>
 
                       {/* Content */}
@@ -1496,21 +1652,17 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
                           </span>
                         </div>
 
-                        {/* QR Code */}
-                        <div className="bg-white p-1 rounded-md shadow-xs">
-                          <div className="w-10 h-10 bg-black p-0.5 flex flex-col justify-between">
-                            <div className="flex justify-between">
-                              <div className="w-2 h-2 bg-white" />
-                              <div className="w-2 h-2 bg-white" />
-                            </div>
-                            <div className="flex justify-center">
-                              <div className="w-1.5 h-1.5 bg-[#FACC15]" />
-                            </div>
-                            <div className="flex justify-between">
-                              <div className="w-2 h-2 bg-white" />
-                              <div className="w-1 h-1 bg-white" />
-                            </div>
-                          </div>
+                        {/* Scannable ISO/IEC 18004 QR Code */}
+                        <div className="bg-white p-1.5 rounded-lg shadow-xs">
+                          <img
+                            src={generateQrDataUrl(getVerifyUrl(), {
+                              fgColor: "#14532D",
+                              bgColor: "#FFFFFF",
+                              quietZone: 2,
+                            })}
+                            alt={`QR Code for ${getMemberId()}`}
+                            className="w-14 h-14 block"
+                          />
                         </div>
                       </div>
                     </div>
@@ -1593,7 +1745,7 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
                   <span>அட்டையை பதிவிறக்குக (Download / Print ID)</span>
                 </button>
                 <Link
-                  href="/#verify"
+                  href={`/verify/${encodeURIComponent(getMemberId())}`}
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-white text-[#14532D] border-2 border-[#15803D] text-sm font-bold px-6 py-3 rounded-xl hover:bg-[#DCFCE7]/40 shadow-xs"
                 >
                   <ShieldCheck className="w-4 h-4 text-[#15803D]" />

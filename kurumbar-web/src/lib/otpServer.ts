@@ -89,13 +89,13 @@ function getSigningSecret(): string {
   }
 
   const provider = getSmsProvider();
-  if (provider !== "SANDBOX") {
+  if (process.env.NODE_ENV === "production" || provider !== "SANDBOX") {
     throw new Error(
-      "OTP_SIGNING_SECRET or COOKIE_SIGN_SECRET must be set when SMS_PROVIDER is enabled.",
+      "OTP_SIGNING_SECRET or COOKIE_SIGN_SECRET must be set in production or when SMS_PROVIDER is enabled.",
     );
   }
 
-  return `kurumbar-sandbox:${process.env.VERCEL_PROJECT_ID || "local-dev-v1"}`;
+  return "kurumbar-local-dev-sandbox-secret";
 }
 
 function hmacHex(secret: string, input: string): string {
@@ -273,7 +273,8 @@ export async function issueStatelessOtp(
   lastSentByMobile.set(mobile, now + RESEND_COOLDOWN_MS);
 
   const allowPreview =
-    process.env.OTP_ALLOW_DEV_PREVIEW?.trim().toLowerCase() !== "false";
+    process.env.NODE_ENV !== "production" &&
+    process.env.OTP_ALLOW_DEV_PREVIEW?.trim().toLowerCase() === "true";
 
   const result: SendOtpResult = {
     success: true,

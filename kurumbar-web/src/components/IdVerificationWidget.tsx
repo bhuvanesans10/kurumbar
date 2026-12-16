@@ -13,10 +13,13 @@ import {
   Upload,
   X,
   RotateCcw,
+  Clock,
+  XCircle,
 } from "lucide-react";
 
 interface IdVerificationProps {
   lang: "ta" | "en";
+  initialMemberId?: string;
 }
 
 interface MemberVerificationResult {
@@ -34,15 +37,21 @@ interface MemberVerificationResult {
   isSpecimen?: boolean;
 }
 
-export default function IdVerificationWidget({ lang }: IdVerificationProps) {
+export default function IdVerificationWidget({
+  lang,
+  initialMemberId,
+}: IdVerificationProps) {
   const isTa = lang === "ta";
 
   // State
-  const [searchId, setSearchId] = useState<string>("");
+  const [searchId, setSearchId] = useState<string>(
+    initialMemberId ? initialMemberId.trim().toUpperCase() : ""
+  );
   const [searchError, setSearchError] = useState<string>("");
   const [searched, setSearched] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [memberResult, setMemberResult] = useState<MemberVerificationResult | null>(null);
+  const lastAutoQueriedRef = useRef<string>("");
 
   // Scanner State
   const [showScanner, setShowScanner] = useState<boolean>(false);
@@ -307,6 +316,16 @@ export default function IdVerificationWidget({ lang }: IdVerificationProps) {
     reader.readAsDataURL(file);
   };
 
+  // Auto-verify when navigated via /verify/[memberId] or /verify?id=...
+  useEffect(() => {
+    const clean = initialMemberId?.trim().toUpperCase() || "";
+    if (clean && clean !== lastAutoQueriedRef.current) {
+      lastAutoQueriedRef.current = clean;
+      setSearchId(clean);
+      void executeVerify(clean);
+    }
+  }, [initialMemberId, executeVerify]);
+
   // Cleanup on unmount
   useEffect(() => {
     return () => {
@@ -460,24 +479,77 @@ export default function IdVerificationWidget({ lang }: IdVerificationProps) {
           )}
 
           {/* Verification Result Card */}
-          {searched && memberResult && (
+          {searched && memberResult && (() => {
+            const normalizedStatus = memberResult.status.toUpperCase();
+            const isApproved =
+              normalizedStatus === "APPROVED" || normalizedStatus === "ACTIVE";
+            const isRejected = normalizedStatus === "REJECTED";
+            return (
             <div className="mt-8 pt-6 border-t border-[#E2E8F0] animate-in fade-in zoom-in-95">
-              <div className="bg-white rounded-2xl p-5 border-2 border-[#15803D] shadow-md space-y-4">
-                <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3">
+              <div
+                className={`bg-white rounded-2xl p-5 border-2 shadow-md space-y-4 ${
+                  isApproved
+                    ? "border-[#15803D]"
+                    : isRejected
+                      ? "border-red-500"
+                      : "border-[#FACC15]"
+                }`}
+              >
+                <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3 gap-2">
                   <div className="flex items-center gap-2">
-                    <div className="w-7 h-7 rounded-full bg-[#DCFCE7] text-[#15803D] flex items-center justify-center">
-                      <CheckCircle2 className="w-4 h-4" />
+                    <div
+                      className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
+                        isApproved
+                          ? "bg-[#DCFCE7] text-[#15803D]"
+                          : isRejected
+                            ? "bg-red-100 text-red-700"
+                            : "bg-[#FEF9C3] text-[#854D0E]"
+                      }`}
+                    >
+                      {isApproved ? (
+                        <CheckCircle2 className="w-4 h-4" />
+                      ) : isRejected ? (
+                        <XCircle className="w-4 h-4" />
+                      ) : (
+                        <Clock className="w-4 h-4" />
+                      )}
                     </div>
                     <div>
-                      <span className="text-xs font-black text-[#15803D] block">
-                        உறுதிசெய்யப்பட்டது • VERIFIED MEMBER
+                      <span
+                        className={`text-xs font-black block ${
+                          isApproved
+                            ? "text-[#15803D]"
+                            : isRejected
+                              ? "text-red-700"
+                              : "text-[#854D0E]"
+                        }`}
+                      >
+                        {isApproved
+                          ? isTa
+                            ? "உறுதிசெய்யப்பட்டது • VERIFIED MEMBER"
+                            : "VERIFIED MEMBER"
+                          : isRejected
+                            ? isTa
+                              ? "நிராகரிக்கப்பட்டது • APPLICATION REJECTED"
+                              : "APPLICATION REJECTED"
+                            : isTa
+                              ? "சரிபார்ப்பில் உள்ளது • PENDING APPROVAL"
+                              : "PENDING ADMIN APPROVAL"}
                       </span>
                       <span className="text-[10px] text-[#475569]">
                         தமிழ்நாடு குறும்பர் சமுதாய அதிகாரப்பூர்வ பதிவேடு
                       </span>
                     </div>
                   </div>
-                  <span className="bg-[#15803D] text-white text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider">
+                  <span
+                    className={`text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider shrink-0 ${
+                      isApproved
+                        ? "bg-[#15803D] text-white"
+                        : isRejected
+                          ? "bg-red-600 text-white"
+                          : "bg-[#FEF9C3] text-[#854D0E] border border-[#FACC15]"
+                    }`}
+                  >
                     {memberResult.status}
                   </span>
                 </div>
@@ -545,7 +617,8 @@ export default function IdVerificationWidget({ lang }: IdVerificationProps) {
                 </div>
               </div>
             </div>
-          )}
+            );
+          })()}
         </div>
       </div>
 
@@ -633,8 +706,8 @@ export default function IdVerificationWidget({ lang }: IdVerificationProps) {
                 <Upload className="w-4 h-4 text-[#15803D]" />
                 <span>
                   {isTa
-                    ? "📁 புகைப்படத்திலிருந்து QR ஸ்கேன் செய் (Upload QR Photo)"
-                    : "📁 Scan QR from Photo / Screenshot"}
+                    ? "புகைப்படத்திலிருந்து QR ஸ்கேன் செய் (Upload QR Photo)"
+                    : "Scan QR from Photo / Screenshot"}
                 </span>
               </button>
 

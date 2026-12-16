@@ -214,26 +214,24 @@ export default function MatrimonySection({ lang }: MatrimonyProps) {
 
   // Inline horoscope upload on pending selected profile
   const [uploadingHoroscope, setUploadingHoroscope] = useState<boolean>(false);
+  const [loadingProfileDetail, setLoadingProfileDetail] = useState<boolean>(false);
+  const [ownerVerifyPhone, setOwnerVerifyPhone] = useState<string>("");
   const [horoscopeToast, setHoroscopeToast] = useState<string>("");
   const horoscopeInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     const fetchMatrimony = async () => {
       try {
-        const apiUrl =
-          process.env.NEXT_PUBLIC_API_URL || "http://localhost:3005/api";
-        const res = await fetch(`${apiUrl}/matrimony?includeAll=true&limit=50`);
+        const apiUrl = (
+          process.env.NEXT_PUBLIC_API_URL || "http://localhost:3005/api"
+        ).replace(/\/+$/, "");
+        const res = await fetch(`${apiUrl}/matrimony?limit=50`);
         if (res.ok) {
           const data = (await res.json()) as {
             items?: MatrimonyBiodataProfile[];
           };
           if (data.items && Array.isArray(data.items) && data.items.length > 0) {
-            const visible = data.items.filter(
-              (item) => item.status === "APPROVED" || item.status === "PENDING",
-            );
-            if (visible.length > 0) {
-              setProfiles(visible);
-            }
+            setProfiles(data.items);
           }
         }
       } catch (err) {
@@ -242,6 +240,35 @@ export default function MatrimonySection({ lang }: MatrimonyProps) {
     };
     void fetchMatrimony();
   }, []);
+
+  const handleSelectProfile = async (profile: MatrimonyBiodataProfile) => {
+    setHoroscopeToast("");
+    setOwnerVerifyPhone("");
+    setSelectedProfile(profile);
+    // List endpoint omits heavy base64 horoscopeUrl; fetch full profile detail on modal open
+    if (profile.hasHoroscope && !profile.horoscopeUrl) {
+      setLoadingProfileDetail(true);
+      try {
+        const apiUrl = (
+          process.env.NEXT_PUBLIC_API_URL || "http://localhost:3005/api"
+        ).replace(/\/+$/, "");
+        const res = await fetch(
+          `${apiUrl}/matrimony/${encodeURIComponent(profile.id)}`,
+        );
+        if (res.ok) {
+          const full = (await res.json()) as MatrimonyBiodataProfile;
+          setSelectedProfile(full);
+          setProfiles((prev) =>
+            prev.map((item) => (item.id === full.id ? full : item)),
+          );
+        }
+      } catch (err) {
+        console.warn("Unable to load full matrimony detail:", err);
+      } finally {
+        setLoadingProfileDetail(false);
+      }
+    }
+  };
 
   const filteredProfiles = profiles.filter((p) => {
     if (filterGender === "ALL") return true;
@@ -299,6 +326,17 @@ export default function MatrimonySection({ lang }: MatrimonyProps) {
 
   const handleReplaceHoroscopeFile = async (file: File | undefined) => {
     if (!file || !selectedProfile) return;
+    const cleanedPhone = ownerVerifyPhone.replace(/\D/g, "");
+    if (!/^[6-9]\d{9}$/.test(cleanedPhone)) {
+      setHoroscopeToast(
+        isTa
+          ? "ஜாதகத்தை மாற்ற, பதிவு செய்த 10 இலக்க கைபேசி எண்ணை உள்ளிடவும்."
+          : "Please enter the registered 10-digit contact phone number before uploading.",
+      );
+      if (horoscopeInputRef.current) horoscopeInputRef.current.value = "";
+      return;
+    }
+
     setUploadingHoroscope(true);
     setHoroscopeToast("");
 
@@ -311,14 +349,16 @@ export default function MatrimonySection({ lang }: MatrimonyProps) {
       });
 
       const todayFormatted = formatTamilShortDate(null);
-      const apiUrl =
-        process.env.NEXT_PUBLIC_API_URL || "http://localhost:3005/api";
+      const apiUrl = (
+        process.env.NEXT_PUBLIC_API_URL || "http://localhost:3005/api"
+      ).replace(/\/+$/, "");
       const res = await fetch(
         `${apiUrl}/matrimony/${encodeURIComponent(selectedProfile.id)}/horoscope`,
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
+            contactPhone: cleanedPhone,
             horoscopeUrl: dataUrl,
             horoscopeFileName: fileName,
             horoscopeDate: selectedProfile.horoscopeDate || todayFormatted,
@@ -326,19 +366,23 @@ export default function MatrimonySection({ lang }: MatrimonyProps) {
         },
       );
 
-      let updated: MatrimonyBiodataProfile;
-      if (res.ok) {
-        updated = (await res.json()) as MatrimonyBiodataProfile;
-      } else {
-        updated = {
-          ...selectedProfile,
-          horoscopeUrl: dataUrl,
-          horoscopeFileName: fileName,
-          horoscopeDate: selectedProfile.horoscopeDate || todayFormatted,
-          hasHoroscope: true,
+      if (!res.ok) {
+        const errBody = (await res.json().catch(() => ({}))) as {
+          message?: string | string[];
         };
+        const msg = Array.isArray(errBody.message)
+          ? errBody.message.join(", ")
+          : errBody.message;
+        setHoroscopeToast(
+          msg ||
+            (isTa
+              ? "கைபேசி எண் பொருந்தவில்லை அல்லது பதிவேற்றம் தோல்வியடைந்தது."
+              : "Contact phone verification failed or horoscope upload was rejected."),
+        );
+        return;
       }
 
+      const updated = (await res.json()) as MatrimonyBiodataProfile;
       setSelectedProfile(updated);
       setProfiles((prev) =>
         prev.map((item) => (item.id === updated.id ? updated : item)),
@@ -622,10 +666,7 @@ export default function MatrimonySection({ lang }: MatrimonyProps) {
                 <div className="p-5 pt-0">
                   <button
                     type="button"
-                    onClick={() => {
-                      setHoroscopeToast("");
-                      setSelectedProfile(p);
-                    }}
+                    onClick={() => void handleSelectProfile(p)}
                     className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 bg-[#15803D] hover:bg-[#14532D] text-white text-xs font-bold py-2.5 px-4 rounded-xl shadow-xs transition-colors cursor-pointer"
                   >
                     <FileText className="w-4 h-4 text-[#FACC15]" />
@@ -681,6 +722,17 @@ export default function MatrimonySection({ lang }: MatrimonyProps) {
 
               {/* Scrollable Sheet + Contact Gate */}
               <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-5">
+                {loadingProfileDetail && (
+                  <div className="p-3 rounded-xl bg-[#DCFCE7]/50 text-[#14532D] text-xs font-bold flex items-center gap-2">
+                    <RotateCw className="w-4 h-4 animate-spin text-[#15803D]" />
+                    <span>
+                      {isTa
+                        ? "ஜாதக ஆவணம் ஏற்றப்படுகிறது..."
+                        : "Loading uploaded horoscope document..."}
+                    </span>
+                  </div>
+                )}
+
                 {horoscopeToast && (
                   <div className="p-3.5 rounded-xl bg-[#DCFCE7] border border-[#15803D]/30 text-xs font-bold text-[#14532D] flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-[#15803D] shrink-0" />
@@ -734,27 +786,41 @@ export default function MatrimonySection({ lang }: MatrimonyProps) {
                         </p>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      disabled={uploadingHoroscope}
-                      onClick={() => horoscopeInputRef.current?.click()}
-                      className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#14532D] hover:bg-[#15803D] text-white text-xs font-bold shrink-0 cursor-pointer disabled:opacity-60"
-                    >
-                      {uploadingHoroscope ? (
-                        <RotateCw className="w-4 h-4 animate-spin text-[#FACC15]" />
-                      ) : (
-                        <Upload className="w-4 h-4 text-[#FACC15]" />
-                      )}
-                      <span>
-                        {selectedProfile.hasHoroscope
-                          ? isTa
-                            ? "ஜாதகம் புதுப்பி"
-                            : "Update Horoscope"
-                          : isTa
-                            ? "ஜாதகம் பதிவேற்றம்"
-                            : "Upload Horoscope"}
-                      </span>
-                    </button>
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+                      <input
+                        type="tel"
+                        maxLength={10}
+                        value={ownerVerifyPhone}
+                        onChange={(e) =>
+                          setOwnerVerifyPhone(e.target.value.replace(/\D/g, ""))
+                        }
+                        placeholder={
+                          isTa ? "பதிவு செய்த 10 இலக்க எண்" : "Registered 10-digit phone"
+                        }
+                        className="px-3 py-2 rounded-xl border border-[#854D0E]/40 bg-white text-xs font-mono font-bold text-[#14532D] outline-hidden min-w-[180px]"
+                      />
+                      <button
+                        type="button"
+                        disabled={uploadingHoroscope}
+                        onClick={() => horoscopeInputRef.current?.click()}
+                        className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#14532D] hover:bg-[#15803D] text-white text-xs font-bold shrink-0 cursor-pointer disabled:opacity-60"
+                      >
+                        {uploadingHoroscope ? (
+                          <RotateCw className="w-4 h-4 animate-spin text-[#FACC15]" />
+                        ) : (
+                          <Upload className="w-4 h-4 text-[#FACC15]" />
+                        )}
+                        <span>
+                          {selectedProfile.hasHoroscope
+                            ? isTa
+                              ? "ஜாதகம் புதுப்பி"
+                              : "Update Horoscope"
+                            : isTa
+                              ? "ஜாதகம் பதிவேற்றம்"
+                              : "Upload Horoscope"}
+                        </span>
+                      </button>
+                    </div>
                   </div>
                 )}
 

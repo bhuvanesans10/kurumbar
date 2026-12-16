@@ -159,10 +159,10 @@ export default function Footer({ lang }: FooterProps) {
             © 2026 தமிழ்நாடு குறும்பர் சமுதாய சங்கம். அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை. (www.kurumbar.org)
           </p>
           <div className="flex items-center gap-6 text-[11px]">
-            <Link href="/#contact" className="hover:text-[#FACC15]">
-              விதிமுறைகள் & கொள்கை (Terms)
+            <Link href="/terms" className="hover:text-[#FACC15]">
+              விதிமுறைகள் &amp; கொள்கை (Terms)
             </Link>
-            <Link href="/#verify" className="hover:text-[#FACC15]">
+            <Link href="/privacy" className="hover:text-[#FACC15]">
               தனியுரிமை கொள்கை (Privacy)
             </Link>
             <Link href="/#contact" className="hover:text-[#FACC15]">

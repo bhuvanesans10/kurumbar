@@ -8,6 +8,8 @@ import {
   Send,
   CheckCircle2,
   Building,
+  AlertTriangle,
+  RotateCw,
 } from "lucide-react";
 import { TN_DISTRICTS_DATA } from "@/data/mockData";
 
@@ -18,6 +20,9 @@ interface ContactProps {
 export default function ContactSection({ lang }: ContactProps) {
   const isTa = lang === "ta";
   const [submitted, setSubmitted] = useState<boolean>(false);
+  const [ticketId, setTicketId] = useState<string>("");
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [submitError, setSubmitError] = useState<string>("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [contactData, setContactData] = useState({
     name: "",
@@ -36,10 +41,13 @@ export default function ContactSection({ lang }: ContactProps) {
         return next;
       });
     }
+    if (submitError) setSubmitError("");
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
+
     const nextErrors: Record<string, string> = {};
 
     if (!contactData.name.trim() || contactData.name.trim().length < 2) {
@@ -67,7 +75,60 @@ export default function ContactSection({ lang }: ContactProps) {
     }
 
     setErrors({});
-    setSubmitted(true);
+    setSubmitError("");
+    setIsSubmitting(true);
+
+    try {
+      const apiUrl = (
+        process.env.NEXT_PUBLIC_API_URL || "http://localhost:3005/api"
+      ).replace(/\/+$/, "");
+      const res = await fetch(`${apiUrl}/contact`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: contactData.name.trim(),
+          mobile: contactData.mobile.trim(),
+          district: contactData.district.trim(),
+          subject: contactData.subject.trim(),
+          message: contactData.message.trim(),
+        }),
+      });
+
+      if (!res.ok) {
+        const errBody = (await res.json().catch(() => ({}))) as {
+          message?: string | string[];
+        };
+        const msg = Array.isArray(errBody.message)
+          ? errBody.message.join(", ")
+          : errBody.message;
+        setSubmitError(
+          msg ||
+            (isTa
+              ? "செய்தியை அனுப்ப முடியவில்லை. சிறிது நேரம் கழித்து முயற்சிக்கவும்."
+              : "Could not submit your enquiry. Please try again shortly."),
+        );
+        return;
+      }
+
+      const data = (await res.json()) as { id?: string };
+      setTicketId(data.id || "");
+      setSubmitted(true);
+      setContactData({
+        name: "",
+        mobile: "",
+        district: "Salem (சேலம்)",
+        subject: "Member Registration",
+        message: "",
+      });
+    } catch {
+      setSubmitError(
+        isTa
+          ? "சேவையகத்தை தொடர்பு கொள்ள முடியவில்லை. தயவுசெய்து +91 94432 12345 என்ற எண்ணில் அழைக்கவும்."
+          : "Unable to reach the server right now. Please try again or call +91 94432 12345.",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -114,11 +175,11 @@ export default function ContactSection({ lang }: ContactProps) {
                 </div>
                 <div>
                   <h4 className="font-extrabold text-base text-[#14532D]">
-                    கைபேசி & வாட்ஸ்அப் உதவி எண்கள்
+                    கைபேசி &amp; வாட்ஸ்அப் உதவி எண்கள்
                   </h4>
                   <p className="text-xs text-[#475569] mt-1.5">
                     தலைமைச் செயலகம்: <strong className="text-[#14532D]">+91 94432 12345</strong><br />
-                    வரன் & சேவை மையம்: <strong className="text-[#14532D]">+91 98421 54321</strong>
+                    வரன் &amp; சேவை மையம்: <strong className="text-[#14532D]">+91 98421 54321</strong>
                   </p>
                 </div>
               </div>
@@ -173,20 +234,38 @@ export default function ContactSection({ lang }: ContactProps) {
                     <CheckCircle2 className="w-6 h-6" />
                   </div>
                   <h4 className="font-extrabold text-base text-[#14532D]">
-                    உங்கள் செய்தி வெற்றிகரமாக பெறப்பட்டது!
+                    {isTa ? "உங்கள் செய்தி வெற்றிகரமாக பதிவு செய்யப்பட்டது!" : "Your enquiry has been received!"}
                   </h4>
+                  {ticketId && (
+                    <p className="text-xs font-mono font-bold text-[#15803D]">
+                      {isTa ? "பதிவு எண்:" : "Reference ID:"} {ticketId}
+                    </p>
+                  )}
                   <p className="text-xs text-[#1E293B] max-w-md mx-auto leading-relaxed">
-                    நன்றி. உங்களது கோரிக்கை எங்களது சமுதாய உதவி மையத்திற்கு அனுப்பப்பட்டுள்ளது. விரைவில் தங்களை தொடர்பு கொள்வோம்.
+                    {isTa
+                      ? "நன்றி. உங்களது கோரிக்கை எங்களது சமுதாய உதவி மையத்தில் சேமிக்கப்பட்டுள்ளது. விரைவில் தங்களை தொடர்பு கொள்வோம்."
+                      : "Thank you. Your enquiry has been saved to our community support desk and our coordinator will contact you soon."}
                   </p>
                   <button
-                    onClick={() => setSubmitted(false)}
-                    className="text-xs font-bold text-[#15803D] underline mt-2"
+                    type="button"
+                    onClick={() => {
+                      setSubmitted(false);
+                      setTicketId("");
+                    }}
+                    className="text-xs font-bold text-[#15803D] underline mt-2 cursor-pointer"
                   >
-                    மற்றொரு செய்தி அனுப்ப
+                    {isTa ? "மற்றொரு செய்தி அனுப்ப" : "Send another message"}
                   </button>
                 </div>
               ) : (
-                <form onSubmit={handleSubmit} className="space-y-4">
+                <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+                  {submitError && (
+                    <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold flex items-start gap-2">
+                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
+                      <span>{submitError}</span>
+                    </div>
+                  )}
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-bold text-[#1E293B] uppercase mb-1">
@@ -213,7 +292,9 @@ export default function ContactSection({ lang }: ContactProps) {
                         type="tel"
                         maxLength={10}
                         value={contactData.mobile}
-                        onChange={(e) => updateContactField("mobile", e.target.value)}
+                        onChange={(e) =>
+                          updateContactField("mobile", e.target.value.replace(/\D/g, ""))
+                        }
                         className={`w-full px-4 py-2.5 rounded-xl border outline-hidden text-sm ${
                           errors.mobile ? "border-red-500 bg-red-50/30" : "border-[#E2E8F0] focus:border-[#15803D]"
                         }`}
@@ -251,9 +332,9 @@ export default function ContactSection({ lang }: ContactProps) {
                         onChange={(e) => updateContactField("subject", e.target.value)}
                         className="w-full px-4 py-2.5 rounded-xl border border-[#E2E8F0] focus:border-[#15803D] outline-hidden text-sm bg-white"
                       >
-                        <option value="Member Registration">உறுப்பினர் சேர்க்கை & அட்டை</option>
+                        <option value="Member Registration">உறுப்பினர் சேர்க்கை &amp; அட்டை</option>
                         <option value="Matrimony Assistance">வரன் தேடல் உதவி</option>
-                        <option value="Livestock & Trade">கால்நடை & கம்பளி விற்பனை</option>
+                        <option value="Livestock & Trade">கால்நடை &amp; கம்பளி விற்பனை</option>
                         <option value="Job Opportunity">வேலைவாய்ப்பு தகவல்</option>
                         <option value="Temple & Festival">கோவில் விழா அறிவிப்பு</option>
                         <option value="General Query">இதர உதவிகள்</option>
@@ -281,10 +362,20 @@ export default function ContactSection({ lang }: ContactProps) {
 
                   <button
                     type="submit"
-                    className="w-full inline-flex items-center justify-center gap-2 bg-[#15803D] hover:bg-[#14532D] text-white font-bold text-sm py-3 px-6 rounded-xl shadow-md transition-all"
+                    disabled={isSubmitting}
+                    className="min-h-[44px] w-full inline-flex items-center justify-center gap-2 bg-[#15803D] hover:bg-[#14532D] disabled:opacity-60 text-white font-bold text-sm py-3 px-6 rounded-xl shadow-md transition-all cursor-pointer"
                   >
-                    <Send className="w-4 h-4 text-[#FACC15]" />
-                    <span>செய்தியை அனுப்புக (Submit Message)</span>
+                    {isSubmitting ? (
+                      <>
+                        <RotateCw className="w-4 h-4 animate-spin text-[#FACC15]" />
+                        <span>{isTa ? "அனுப்பப்படுகிறது..." : "Submitting..."}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Send className="w-4 h-4 text-[#FACC15]" />
+                        <span>{isTa ? "செய்தியை அனுப்புக (Submit Message)" : "Submit Message"}</span>
+                      </>
+                    )}
                   </button>
                 </form>
               )}
