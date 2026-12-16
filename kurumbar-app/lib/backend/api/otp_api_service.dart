@@ -31,6 +31,7 @@ class OtpVerifyResult {
     required this.mobile,
     required this.message,
     this.verificationToken,
+    this.accessToken,
     this.member,
   });
 
@@ -39,6 +40,7 @@ class OtpVerifyResult {
   final String mobile;
   final String message;
   final String? verificationToken;
+  final String? accessToken;
   final Map<String, dynamic>? member;
 }
 
@@ -60,6 +62,7 @@ class OtpApiService {
       final res = await _api.makeRequest(
         path: '/otp/send',
         method: 'POST',
+        includeAuth: false,
         body: {'mobile': cleanedMobile, 'purpose': purpose},
       );
 
@@ -117,6 +120,7 @@ class OtpApiService {
   Future<OtpVerifyResult> verifyOtp({
     required String mobile,
     required String otp,
+    String? purpose,
     String? challengeToken,
   }) async {
     final cleanedMobile = mobile.trim();
@@ -125,9 +129,11 @@ class OtpApiService {
       final res = await _api.makeRequest(
         path: '/otp/verify',
         method: 'POST',
+        includeAuth: false,
         body: {
           'mobile': cleanedMobile,
           'otp': cleanedOtp,
+          if (purpose != null && purpose.isNotEmpty) 'purpose': purpose,
           if (challengeToken != null && challengeToken.isNotEmpty)
             'challengeToken': challengeToken,
         },
@@ -157,6 +163,7 @@ class OtpApiService {
         mobile: map['mobile']?.toString() ?? cleanedMobile,
         message: 'Mobile number verified successfully.',
         verificationToken: map['verificationToken']?.toString(),
+        accessToken: map['accessToken']?.toString(),
         member: memberMap,
       );
     } catch (_) {

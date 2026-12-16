@@ -76,8 +76,8 @@ class _MatrimonyPageState extends State<MatrimonyPage> {
   }
 
   Future<void> _fetchLiveMatrimony() async {
+    final apiService = ProtectedRoutesApiService();
     try {
-      final apiService = ProtectedRoutesApiService();
       final res = await apiService.makeRequest(path: '/matrimony?limit=50');
       if (res.isSuccess && res.data is Map<String, dynamic>) {
         final items = (res.data as Map<String, dynamic>)['items'];
@@ -121,6 +121,8 @@ class _MatrimonyPageState extends State<MatrimonyPage> {
       }
     } catch (e) {
       debugPrint('Error fetching live matrimony: $e');
+    } finally {
+      apiService.dispose();
     }
   }
 

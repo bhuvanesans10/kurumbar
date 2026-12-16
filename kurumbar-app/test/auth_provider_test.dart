@@ -58,12 +58,26 @@ void main() {
       );
     });
 
-    test('logout clears authentication state', () {
-      authProvider.login(phone: '+91 98765 43210');
+    test('logout clears authentication state, accessToken, and stale member PII', () {
+      authProvider.hydrateFromApiMember(
+        {
+          'membershipId': 'TNERM482910',
+          'nameEn': 'M. Karthikeyan',
+          'nameTa': 'மு. கார்த்திகேயன்',
+          'mobile': '9843210987',
+          'status': 'PENDING',
+        },
+        accessToken: 'jwt.member.token',
+      );
       expect(authProvider.isAuthenticated, isTrue);
+      expect(authProvider.accessToken, equals('jwt.member.token'));
+      expect(authProvider.member['isVerified'], isFalse);
 
       authProvider.logout();
       expect(authProvider.isAuthenticated, isFalse);
+      expect(authProvider.accessToken, isNull);
+      expect(authProvider.member['id'], equals('KB-2026-8942'));
+      expect(authProvider.member['nameEn'], equals('K. Senthilkumar'));
     });
 
     test('registerMember populates profile and marks as verified', () {

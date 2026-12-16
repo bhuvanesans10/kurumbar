@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -144,6 +145,7 @@ class _LoginPageState extends State<LoginPage> {
     final result = await _otpService.verifyOtp(
       mobile: phone,
       otp: otp,
+      purpose: 'LOGIN',
       challengeToken: _challengeToken,
     );
     if (!mounted) return;
@@ -157,9 +159,23 @@ class _LoginPageState extends State<LoginPage> {
 
     final authProvider = context.read<AuthProvider>();
     if (result.member != null) {
-      authProvider.hydrateFromApiMember(result.member!);
+      authProvider.hydrateFromApiMember(
+        result.member!,
+        accessToken: result.accessToken,
+      );
     } else {
-      authProvider.login(phone: '+91 $phone');
+      _showSnack(
+        isTa
+            ? 'இந்த கைபேசி எண் இன்னும் பதிவு செய்யப்படவில்லை. புதிய உறுப்பினர் பதிவை பூர்த்தி செய்யவும்.'
+            : 'No member account found for this number. Please complete registration.',
+      );
+      if (widget.onRegisterTapped != null) {
+        widget.onRegisterTapped!();
+      } else {
+        Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const RegistrationPage()),
+        );
+      }
     }
   }
 
@@ -551,48 +567,50 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                     ),
 
-                    const SizedBox(height: 16),
+                    if (kDebugMode) ...[
+                      const SizedBox(height: 16),
 
-                    // Quick Demo / Instant Access Button
-                    SizedBox(
-                      width: double.infinity,
-                      height: 46,
-                      child: OutlinedButton.icon(
-                        icon: const Icon(
-                          Icons.flash_on,
-                          size: 18,
-                          color: KurumbarDesignSystem.primaryGreen,
-                        ),
-                        label: Text(
-                          isTa
-                              ? 'உடனடி உறுப்பினர் பார்வை'
-                              : 'Quick Member Demo Login',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
+                      // Debug-only Quick Demo Access (never shipped in release builds)
+                      SizedBox(
+                        width: double.infinity,
+                        height: 46,
+                        child: OutlinedButton.icon(
+                          icon: const Icon(
+                            Icons.flash_on,
+                            size: 18,
                             color: KurumbarDesignSystem.primaryGreen,
                           ),
-                        ),
-                        style: OutlinedButton.styleFrom(
-                          side: BorderSide(
-                            color: KurumbarDesignSystem.primaryGreen.withValues(
-                              alpha: 0.3,
+                          label: Text(
+                            isTa
+                                ? 'உடனடி உறுப்பினர் பார்வை (Debug)'
+                                : 'Quick Member Demo Login (Debug)',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: KurumbarDesignSystem.primaryGreen,
                             ),
                           ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
+                          style: OutlinedButton.styleFrom(
+                            side: BorderSide(
+                              color: KurumbarDesignSystem.primaryGreen.withValues(
+                                alpha: 0.3,
+                              ),
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            backgroundColor:
+                                KurumbarDesignSystem.primaryGreenLight,
                           ),
-                          backgroundColor:
-                              KurumbarDesignSystem.primaryGreenLight,
+                          onPressed: () {
+                            context.read<AuthProvider>().login(
+                              phone: '+91 98765 43210',
+                            );
+                          },
                         ),
-                        onPressed: () {
-                          context.read<AuthProvider>().login(
-                            phone: '+91 98765 43210',
-                          );
-                        },
                       ),
-                    ),
-                    const SizedBox(height: 10),
+                    ],
+                    const SizedBox(height: 12),
 
                     // Direct access to Kulam & Kuladeivam Heritage Directory
                     SizedBox(

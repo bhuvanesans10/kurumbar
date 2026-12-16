@@ -73,8 +73,8 @@ class _MarketplacePageState extends State<MarketplacePage> {
   }
 
   Future<void> _fetchLiveMarketAndJobs() async {
+    final apiService = ProtectedRoutesApiService();
     try {
-      final apiService = ProtectedRoutesApiService();
       // Fetch products
       final marketRes = await apiService.makeRequest(path: '/market?limit=50');
       if (marketRes.isSuccess && marketRes.data is Map<String, dynamic>) {
@@ -130,6 +130,8 @@ class _MarketplacePageState extends State<MarketplacePage> {
       }
     } catch (e) {
       debugPrint('Error fetching live market/jobs: $e');
+    } finally {
+      apiService.dispose();
     }
   }
 

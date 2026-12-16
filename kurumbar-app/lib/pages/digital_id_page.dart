@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:kurumbar/backend/providers/app_locale_provider.dart';
 import 'package:kurumbar/backend/providers/auth_provider.dart';
 import 'package:kurumbar/utils/design_system.dart';
+import 'package:kurumbar/utils/image_resolver.dart';
 
 class DigitalIdPage extends StatefulWidget {
   const DigitalIdPage({super.key});
@@ -272,7 +273,7 @@ class _DigitalIdPageState extends State<DigitalIdPage>
                         ),
                       ),
                       Text(
-                        member['id'],
+                        member['id']?.toString() ?? '-',
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 13,
@@ -293,7 +294,7 @@ class _DigitalIdPageState extends State<DigitalIdPage>
                         ),
                       ),
                       Text(
-                        member['validUntil'],
+                        member['validUntil']?.toString() ?? 'வாழ்நாள் உறுப்பினர் (Lifetime)',
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 13,
@@ -397,9 +398,10 @@ class _DigitalIdPageState extends State<DigitalIdPage>
                           width: 2,
                         ),
                         image: DecorationImage(
-                          image: m['avatarUrl'].toString().startsWith('assets/')
-                              ? AssetImage(m['avatarUrl']) as ImageProvider
-                              : NetworkImage(m['avatarUrl']),
+                          image: buildCommunityImageProvider(
+                            m['avatarUrl']?.toString(),
+                            fallbackAsset: 'assets/images/member_avatar.png',
+                          ),
                           fit: BoxFit.cover,
                         ),
                       ),
@@ -428,7 +430,7 @@ class _DigitalIdPageState extends State<DigitalIdPage>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        m['nameTa'],
+                        m['nameTa']?.toString() ?? '-',
                         style: const TextStyle(
                           fontWeight: FontWeight.w800,
                           fontSize: 16,
@@ -436,7 +438,7 @@ class _DigitalIdPageState extends State<DigitalIdPage>
                         ),
                       ),
                       Text(
-                        m['nameEn'],
+                        m['nameEn']?.toString() ?? '-',
                         style: const TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 13,
@@ -446,16 +448,16 @@ class _DigitalIdPageState extends State<DigitalIdPage>
                       const SizedBox(height: 8),
                       _fieldRow(
                         'உறுப்பினர் எண்',
-                        m['id'],
+                        m['id']?.toString() ?? '-',
                         isBold: true,
                         color: KurumbarDesignSystem.primaryGreen,
                       ),
-                      _fieldRow('குலம்', m['kulam']),
-                      _fieldRow('மாவட்டம்', m['district']),
-                      _fieldRow('தொகுதி', m['constituency']),
+                      _fieldRow('குலம்', m['kulam']?.toString() ?? '-'),
+                      _fieldRow('மாவட்டம்', m['district']?.toString() ?? '-'),
+                      _fieldRow('தொகுதி', m['constituency']?.toString() ?? '-'),
                       _fieldRow(
                         'இரத்த வகை',
-                        m['bloodGroup'],
+                        m['bloodGroup']?.toString() ?? '-',
                         isBold: true,
                         color: Colors.red.shade700,
                       ),
@@ -552,7 +554,7 @@ class _DigitalIdPageState extends State<DigitalIdPage>
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  m['address'],
+                  m['address']?.toString() ?? '-',
                   style: const TextStyle(
                     fontSize: 12,
                     color: KurumbarDesignSystem.textPrimary,
@@ -568,7 +570,7 @@ class _DigitalIdPageState extends State<DigitalIdPage>
                   ),
                 ),
                 Text(
-                  m['phone'],
+                  m['phone']?.toString() ?? '-',
                   style: const TextStyle(
                     fontSize: 12,
                     color: KurumbarDesignSystem.textPrimary,

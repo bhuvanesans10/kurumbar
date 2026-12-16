@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:kurumbar/backend/api/otp_api_service.dart';
 import 'package:kurumbar/backend/providers/app_locale_provider.dart';
@@ -215,6 +216,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
       final result = await _otpService.verifyOtp(
         mobile: phone,
         otp: otp,
+        purpose: 'REGISTRATION',
         challengeToken: _challengeToken,
       );
       if (!mounted) return;
@@ -355,8 +357,6 @@ class _RegistrationPageState extends State<RegistrationPage> {
     if (_isSubmitting || !_validateStep(2, isTa)) return;
 
     setState(() => _isSubmitting = true);
-    String membershipId =
-        'TN04${_selectedGender == 'FEMALE' ? 'F' : 'M'}${100000 + DateTime.now().millisecond}';
 
     try {
       final res = await _apiService.makeRequest(
@@ -383,7 +383,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
 
       if (!mounted) return;
 
-      if (!res.isSuccess) {
+      if (!res.isSuccess || res.data is! Map) {
         _showError(
           res.message ??
               (res.statusCode == 409
@@ -397,42 +397,27 @@ class _RegistrationPageState extends State<RegistrationPage> {
         return;
       }
 
-      if (res.data is Map) {
-        final data = Map<String, dynamic>.from(res.data as Map);
-        if (data['membershipId'] != null) {
-          membershipId = data['membershipId'].toString();
-        }
-      }
+      final createdMember = Map<String, dynamic>.from(res.data as Map);
+      context.read<AuthProvider>().hydrateFromApiMember(createdMember);
+
+      _showSuccess(
+        isTa
+            ? 'உறுப்பினர் பதிவு வெற்றிகரமாக முடிந்தது! டிஜிட்டல் அட்டை உருவாக்கப்பட்டது.'
+            : 'Registration completed! Digital ID Card generated.',
+      );
+      Navigator.of(context).pop();
     } catch (_) {
-      // Backend server unreachable (offline mode): continue with local preview ID
+      if (!mounted) return;
+      _showError(
+        isTa
+            ? 'சேவையகத்தை தொடர்பு கொள்ள முடியவில்லை. இணைய இணைப்பை சரிபார்த்து மீண்டும் முயற்சிக்கவும்.'
+            : 'Unable to reach the registration server. Please check your internet connection and retry.',
+      );
     } finally {
       if (mounted) {
         setState(() => _isSubmitting = false);
       }
     }
-
-    if (!mounted) return;
-
-    context.read<AuthProvider>().registerMember({
-      'nameTa': _nameTaCtrl.text.trim(),
-      'nameEn': _nameEnCtrl.text.trim(),
-      'phone': '+91 ${_phoneCtrl.text.trim()}',
-      if (_selectedDob.isNotEmpty) 'dob': formatDobDisplay(_selectedDob),
-      'district': _selectedDistrict,
-      'kulam': _selectedKulam,
-      if (_kuladeivamCtrl.text.trim().isNotEmpty)
-        'kuladeivam': _kuladeivamCtrl.text.trim(),
-      'bloodGroup': _selectedBlood,
-      'address': '${_addressCtrl.text.trim()} - ${_pincodeCtrl.text.trim()}',
-      'id': membershipId,
-    });
-
-    _showSuccess(
-      isTa
-          ? 'உறுப்பினர் பதிவு வெற்றிகரமாக முடிந்தது! டிஜிட்டல் அட்டை உருவாக்கப்பட்டது.'
-          : 'Registration completed! Digital ID Card generated.',
-    );
-    Navigator.of(context).pop();
   }
 
   @override
@@ -488,6 +473,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
                       controller: _phoneCtrl,
                       keyboardType: TextInputType.phone,
                       maxLength: 10,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       onChanged: (_) {
                         if (_otpSent || _otpVerified) {
                           _resendTimer?.cancel();
@@ -646,6 +632,9 @@ class _RegistrationPageState extends State<RegistrationPage> {
                               controller: _otpCtrl,
                               keyboardType: TextInputType.number,
                               maxLength: 6,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                              ],
                               textAlign: TextAlign.center,
                               style: const TextStyle(
                                 fontSize: 17,

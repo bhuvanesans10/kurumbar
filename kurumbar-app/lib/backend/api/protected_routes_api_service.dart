@@ -23,15 +23,23 @@ class ProtectedRoutesApiService {
     String method = 'GET',
     Map<String, String>? headers,
     Object? body,
+    bool includeAuth = true,
   }) async {
     final resolvedBaseUrl = (baseUrl ?? await ApiConfig.getEndpoint())
         .replaceAll(RegExp(r'/+$'), '');
     final normalizedPath = path.startsWith('/') ? path : '/$path';
     final uri = Uri.parse('$resolvedBaseUrl$normalizedPath');
+
     final requestHeaders = <String, String>{
       'Content-Type': 'application/json',
       ...?headers,
     };
+    if (includeAuth && !requestHeaders.containsKey('Authorization')) {
+      final token = await ApiConfig.getAccessToken();
+      if (token != null && token.isNotEmpty) {
+        requestHeaders['Authorization'] = 'Bearer $token';
+      }
+    }
 
     late final http.Response response;
     switch (method.toUpperCase()) {

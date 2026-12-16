@@ -1,13 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:kurumbar/backend/api/api_config.dart';
 import 'package:kurumbar/utils/image_resolver.dart';
 
 /// Manages member authentication and profile state.
 class AuthProvider extends ChangeNotifier {
   bool _isAuthenticated;
+  String? _accessToken;
 
-  AuthProvider({bool initialAuth = false}) : _isAuthenticated = initialAuth;
+  AuthProvider({bool initialAuth = false})
+    : _isAuthenticated = initialAuth,
+      _member = _createDefaultMember();
 
-  Map<String, dynamic> _member = {
+  static Map<String, dynamic> _createDefaultMember() => {
     'id': 'KB-2026-8942',
     'nameEn': 'K. Senthilkumar',
     'nameTa': 'கே. செந்தில்குமார்',
@@ -19,36 +25,52 @@ class AuthProvider extends ChangeNotifier {
     'bloodGroup': 'O+',
     'dob': '12/10/1996',
     'avatarUrl': 'assets/images/member_avatar.png',
+    'status': 'APPROVED',
     'isVerified': true,
     'issuedDate': '24/11/2026',
     'validUntil': 'வாழ்நாள் உறுப்பினர் (Lifetime)',
     'address': '24, பாரதி தெரு, அந்தியூர் வட்டம், ஈரோடு மாவட்டம் - 638501',
   };
 
+  Map<String, dynamic> _member;
+
   bool get isAuthenticated => _isAuthenticated;
+  String? get accessToken => _accessToken;
   Map<String, dynamic> get member => _member;
 
-  void login({required String phone, String? name}) {
+  void login({required String phone, String? name, String? accessToken}) {
     _isAuthenticated = true;
-    _member['phone'] = phone;
+    _member = {..._member, 'phone': phone};
     if (name != null && name.isNotEmpty) {
       _member['nameEn'] = name;
+    }
+    if (accessToken != null && accessToken.isNotEmpty) {
+      _accessToken = accessToken;
+      unawaited(ApiConfig.setAccessToken(accessToken));
     }
     notifyListeners();
   }
 
   /// Hydrates authenticated session from a verified API Member record.
-  void hydrateFromApiMember(Map<String, dynamic> apiMember) {
+  void hydrateFromApiMember(
+    Map<String, dynamic> apiMember, {
+    String? accessToken,
+  }) {
     final mobileRaw = apiMember['mobile']?.toString().trim() ?? '';
     final formattedPhone = mobileRaw.isEmpty
-        ? _member['phone']
+        ? (_member['phone']?.toString() ?? '')
         : (mobileRaw.startsWith('+') ? mobileRaw : '+91 $mobileRaw');
 
     final address = apiMember['address']?.toString().trim() ?? '';
     final pincode = apiMember['pincode']?.toString().trim() ?? '';
     final combinedAddress = address.isNotEmpty
         ? (pincode.isNotEmpty ? '$address - $pincode' : address)
-        : _member['address'];
+        : (_member['address']?.toString() ?? '');
+
+    final statusRaw = apiMember['status']?.toString().trim().toUpperCase();
+    final effectiveStatus = (statusRaw != null && statusRaw.isNotEmpty)
+        ? statusRaw
+        : 'APPROVED';
 
     _member = {
       ..._member,
@@ -84,19 +106,36 @@ class AuthProvider extends ChangeNotifier {
         fallbackAsset: 'assets/images/member_avatar.png',
       ),
       'address': combinedAddress,
-      'isVerified': true,
+      'status': effectiveStatus,
+      'isVerified': effectiveStatus == 'APPROVED' || effectiveStatus == 'ACTIVE',
     };
+    if (accessToken != null && accessToken.isNotEmpty) {
+      _accessToken = accessToken;
+      unawaited(ApiConfig.setAccessToken(accessToken));
+    }
     _isAuthenticated = true;
     notifyListeners();
   }
 
   void logout() {
     _isAuthenticated = false;
+    _accessToken = null;
+    _member = _createDefaultMember();
+    unawaited(ApiConfig.clearAccessToken());
     notifyListeners();
   }
 
   void registerMember(Map<String, dynamic> data) {
-    _member = {..._member, ...data, 'isVerified': true};
+    final statusRaw = data['status']?.toString().trim().toUpperCase();
+    final isVerified = statusRaw == null
+        ? true
+        : (statusRaw == 'APPROVED' || statusRaw == 'ACTIVE');
+    _member = {
+      ..._member,
+      ...data,
+      'status': statusRaw ?? 'APPROVED',
+      'isVerified': isVerified,
+    };
     _isAuthenticated = true;
     notifyListeners();
   }

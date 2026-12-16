@@ -62,10 +62,30 @@ void main() {
         equals(fallback),
       );
     });
+
+    test('decodes valid base64 data:image URIs to MemoryImage and falls back on malformed base64', () {
+      const tinyPngDataUri =
+          'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+      expect(
+        resolveCommunityImagePath(tinyPngDataUri, fallbackAsset: fallback),
+        equals(tinyPngDataUri),
+      );
+      expect(
+        buildCommunityImageProvider(tinyPngDataUri, fallbackAsset: fallback),
+        isA<MemoryImage>(),
+      );
+      expect(
+        buildCommunityImageProvider(
+          'data:image/png;base64,!!!not-valid-base64!!!',
+          fallbackAsset: fallback,
+        ),
+        isA<AssetImage>(),
+      );
+    });
   });
 
   group('OtpApiService', () {
-    test('sendOtp and verifyOtp succeed with member hydration', () async {
+    test('sendOtp and verifyOtp succeed with member hydration and accessToken', () async {
       final mockClient = MockClient((request) async {
         if (request.url.path.endsWith('/otp/send')) {
           return http.Response(
@@ -90,6 +110,7 @@ void main() {
                 'verified': true,
                 'mobile': '9876543210',
                 'verificationToken': 'tok.sig',
+                'accessToken': 'jwt.access.token',
                 'member': {
                   'membershipId': 'TNERM123456',
                   'nameEn': 'M. Karthikeyan',
@@ -126,6 +147,7 @@ void main() {
       final verified = await otpService.verifyOtp(mobile: '9876543210', otp: '654321');
       expect(verified.verified, isTrue);
       expect(verified.verificationToken, equals('tok.sig'));
+      expect(verified.accessToken, equals('jwt.access.token'));
       expect(verified.member?['nameEn'], equals('M. Karthikeyan'));
     });
 
@@ -174,6 +196,7 @@ void main() {
             'verified': true,
             'mobile': '9843210987',
             'verificationToken': 'signed.token',
+            'accessToken': 'jwt.member.token',
             'member': {
               'membershipId': 'TNERM482910',
               'nameEn': 'M. Karthikeyan',
@@ -234,6 +257,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
 
       expect(authProvider.isAuthenticated, isTrue);
+      expect(authProvider.accessToken, equals('jwt.member.token'));
       expect(authProvider.member['id'], equals('TNERM482910'));
       expect(authProvider.member['nameEn'], equals('M. Karthikeyan'));
 

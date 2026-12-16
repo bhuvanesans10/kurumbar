@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:kurumbar/backend/api/protected_routes_api_service.dart';
 import 'package:kurumbar/backend/providers/app_locale_provider.dart';
 import 'package:kurumbar/backend/providers/auth_provider.dart';
 import 'package:kurumbar/pages/digital_id_page.dart';
@@ -9,6 +10,7 @@ import 'package:kurumbar/pages/matrimony_page.dart';
 import 'package:kurumbar/pages/marketplace_page.dart';
 import 'package:kurumbar/pages/registration_page.dart';
 import 'package:kurumbar/utils/design_system.dart';
+import 'package:kurumbar/utils/image_resolver.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -246,7 +248,7 @@ class _HomePageState extends State<HomePage> {
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            member['id'],
+                            member['id']?.toString() ?? '-',
                             style: const TextStyle(
                               color: Colors.white70,
                               fontWeight: FontWeight.bold,
@@ -272,9 +274,10 @@ class _HomePageState extends State<HomePage> {
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(color: Colors.white, width: 2),
                           image: DecorationImage(
-                            image: member['avatarUrl'].toString().startsWith('assets/')
-                                ? AssetImage(member['avatarUrl']) as ImageProvider
-                                : NetworkImage(member['avatarUrl']),
+                            image: buildCommunityImageProvider(
+                              member['avatarUrl']?.toString(),
+                              fallbackAsset: 'assets/images/member_avatar.png',
+                            ),
                             fit: BoxFit.cover,
                           ),
                         ),
@@ -285,7 +288,7 @@ class _HomePageState extends State<HomePage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              isTa ? member['nameTa'] : member['nameEn'],
+                              (isTa ? member['nameTa'] : member['nameEn'])?.toString() ?? '-',
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.bold,
@@ -294,14 +297,14 @@ class _HomePageState extends State<HomePage> {
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              'குலம்: ${member['kulam']}',
+                              'குலம்: ${member['kulam']?.toString() ?? '-'}',
                               style: const TextStyle(
                                 color: Colors.white70,
                                 fontSize: 12,
                               ),
                             ),
                             Text(
-                              'மாவட்டம்: ${member['district']}',
+                              'மாவட்டம்: ${member['district']?.toString() ?? '-'}',
                               style: const TextStyle(
                                 color: Colors.white70,
                                 fontSize: 12,
@@ -654,9 +657,10 @@ class _HomePageState extends State<HomePage> {
                 children: [
                   CircleAvatar(
                     radius: 46,
-                    backgroundImage: member['avatarUrl'].toString().startsWith('assets/')
-                        ? AssetImage(member['avatarUrl']) as ImageProvider
-                        : NetworkImage(member['avatarUrl']),
+                    backgroundImage: buildCommunityImageProvider(
+                      member['avatarUrl']?.toString(),
+                      fallbackAsset: 'assets/images/member_avatar.png',
+                    ),
                   ),
                   Positioned(
                     bottom: 0,
@@ -679,7 +683,7 @@ class _HomePageState extends State<HomePage> {
             ),
             const SizedBox(height: 12),
             Text(
-              isTa ? member['nameTa'] : member['nameEn'],
+              (isTa ? member['nameTa'] : member['nameEn'])?.toString() ?? '-',
               style: const TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 18,
@@ -687,7 +691,7 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
             Text(
-              member['id'],
+              member['id']?.toString() ?? '-',
               style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.bold,
@@ -708,13 +712,13 @@ class _HomePageState extends State<HomePage> {
                   _profileListTile(
                     Icons.phone_outlined,
                     isTa ? 'தொலைபேசி' : 'Phone',
-                    member['phone'],
+                    member['phone']?.toString() ?? '-',
                   ),
                   const Divider(height: 1),
                   _profileListTile(
                     Icons.groups_outlined,
                     isTa ? 'குலம்' : 'Kulam',
-                    member['kulam'],
+                    member['kulam']?.toString() ?? '-',
                   ),
                   if ((member['kuladeivam'] ?? '').toString().isNotEmpty) ...[
                     const Divider(height: 1),
@@ -728,13 +732,13 @@ class _HomePageState extends State<HomePage> {
                   _profileListTile(
                     Icons.location_on_outlined,
                     isTa ? 'மாவட்டம்' : 'District',
-                    member['district'],
+                    member['district']?.toString() ?? '-',
                   ),
                   const Divider(height: 1),
                   _profileListTile(
                     Icons.bloodtype_outlined,
                     isTa ? 'இரத்த வகை' : 'Blood Group',
-                    member['bloodGroup'],
+                    member['bloodGroup']?.toString() ?? '-',
                   ),
                 ],
               ),
@@ -919,8 +923,9 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _showVerifyDialog(BuildContext context, bool isTa) {
-    final ctrl = TextEditingController(text: 'KB-2026-8942');
-    showDialog(
+    final ctrl = TextEditingController();
+    final messenger = ScaffoldMessenger.of(context);
+    showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -939,7 +944,9 @@ class _HomePageState extends State<HomePage> {
             const SizedBox(height: 12),
             TextField(
               controller: ctrl,
+              textCapitalization: TextCapitalization.characters,
               decoration: InputDecoration(
+                hintText: 'TNSLM123456',
                 filled: true,
                 fillColor: KurumbarDesignSystem.background,
                 border: OutlineInputBorder(
@@ -958,18 +965,79 @@ class _HomePageState extends State<HomePage> {
             style: ElevatedButton.styleFrom(
               backgroundColor: KurumbarDesignSystem.primaryGreen,
             ),
-            onPressed: () {
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    isTa
-                        ? 'உறுப்பினர் KB-2026-8942: அதிகாரப்பூர்வமாக சரிபார்க்கப்பட்டது!'
-                        : 'Member KB-2026-8942: Officially Verified!',
+            onPressed: () async {
+              final queryId = ctrl.text.trim().toUpperCase();
+              if (queryId.length < 5) {
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      isTa
+                          ? 'சரியான உறுப்பினர் எண்ணை உள்ளிடவும்'
+                          : 'Please enter a valid Member ID',
+                    ),
+                    backgroundColor: Colors.red.shade700,
                   ),
-                  backgroundColor: KurumbarDesignSystem.primaryGreen,
-                ),
-              );
+                );
+                return;
+              }
+              Navigator.pop(ctx);
+              final apiService = ProtectedRoutesApiService();
+              try {
+                final res = await apiService.makeRequest(
+                  path: '/members/verify/${Uri.encodeComponent(queryId)}',
+                );
+                if (res.isSuccess && res.data is Map) {
+                  final data = Map<String, dynamic>.from(res.data as Map);
+                  final status = (data['status']?.toString() ?? 'PENDING')
+                      .toUpperCase();
+                  final name =
+                      (isTa ? data['nameTa'] : data['nameEn'])?.toString() ??
+                      queryId;
+                  final isApproved =
+                      status == 'APPROVED' || status == 'ACTIVE';
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        isApproved
+                            ? (isTa
+                                  ? '$name ($queryId): அதிகாரப்பூர்வமாக சரிபார்க்கப்பட்டது!'
+                                  : '$name ($queryId): Officially Verified ($status)')
+                            : (isTa
+                                  ? '$name ($queryId): தற்போதைய நிலை — $status'
+                                  : '$name ($queryId): Current status — $status'),
+                      ),
+                      backgroundColor: isApproved
+                          ? KurumbarDesignSystem.primaryGreen
+                          : Colors.orange.shade800,
+                    ),
+                  );
+                } else {
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        res.message ??
+                            (isTa
+                                ? 'உறுப்பினர் எண் "$queryId" பதிவேட்டில் இல்லை.'
+                                : 'Member ID "$queryId" was not found.'),
+                      ),
+                      backgroundColor: Colors.red.shade700,
+                    ),
+                  );
+                }
+              } catch (_) {
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      isTa
+                          ? 'சரிபார்ப்பு சேவையகத்தை தொடர்பு கொள்ள முடியவில்லை.'
+                          : 'Unable to reach verification server.',
+                    ),
+                    backgroundColor: Colors.red.shade700,
+                  ),
+                );
+              } finally {
+                apiService.dispose();
+              }
             },
             child: Text(
               isTa ? 'சரிபார்க்க' : 'Verify',
@@ -978,7 +1046,7 @@ class _HomePageState extends State<HomePage> {
           ),
         ],
       ),
-    );
+    ).whenComplete(ctrl.dispose);
   }
 
   void _showNewsDialog(BuildContext context, bool isTa) {
