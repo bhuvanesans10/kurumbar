@@ -5,9 +5,9 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
-  Calendar,
   CheckCircle2,
   FileText,
+  Info,
   Lock,
   RotateCw,
   ShieldCheck,
@@ -25,12 +25,12 @@ import {
   MatrimonyGenderType,
   NAKSHATRAM_OPTIONS,
   RAASI_OPTIONS,
-  createEmptyChart,
   fileToOptimizedDataUrl,
   formatTamilShortDate,
   maskPhoneClient,
 } from "@/lib/matrimonyBiodata";
-import SouthIndianChartEditor from "./SouthIndianChartEditor";
+import { calculateAgeFromIso } from "@/lib/dobUtils";
+import DateOfBirthPicker from "./DateOfBirthPicker";
 import MatrimonyBiodataSheet from "./MatrimonyBiodataSheet";
 
 interface MatrimonyRegistrationModalProps {
@@ -40,10 +40,8 @@ interface MatrimonyRegistrationModalProps {
 }
 
 interface FormState {
-  nameTa: string;
-  nameEn: string;
+  name: string;
   gender: MatrimonyGenderType;
-  age: string;
   dob: string;
   birthTime: string;
   height: string;
@@ -66,8 +64,6 @@ interface FormState {
   nakshatram: string;
   lagnam: string;
   dosham: string;
-  rasiChart: string[];
-  navamsamChart: string[];
   expectations: string;
 }
 
@@ -94,10 +90,8 @@ export default function MatrimonyRegistrationModal({
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const [form, setForm] = useState<FormState>({
-    nameTa: "",
-    nameEn: "",
+    name: "",
     gender: "MALE",
-    age: "",
     dob: "",
     birthTime: "",
     height: "",
@@ -120,10 +114,11 @@ export default function MatrimonyRegistrationModal({
     nakshatram: "",
     lagnam: "",
     dosham: "இல்லை (No Dosham)",
-    rasiChart: createEmptyChart(),
-    navamsamChart: createEmptyChart(),
     expectations: "",
   });
+
+  const minAgeForGender = form.gender === "MALE" ? 21 : 18;
+  const computedAge = form.dob ? calculateAgeFromIso(form.dob) : null;
 
   const updateField = <K extends keyof FormState>(
     key: K,
@@ -134,6 +129,23 @@ export default function MatrimonyRegistrationModal({
       if (!prev[key]) return prev;
       const next = { ...prev };
       delete next[key];
+      return next;
+    });
+  };
+
+  const handleGenderChange = (nextGender: MatrimonyGenderType) => {
+    const nextMinAge = nextGender === "MALE" ? 21 : 18;
+    const ageNow = form.dob ? calculateAgeFromIso(form.dob) : null;
+    setForm((prev) => ({ ...prev, gender: nextGender }));
+    setErrors((prev) => {
+      const next = { ...prev };
+      if (ageNow !== null && ageNow < nextMinAge) {
+        next.dob = isTa
+          ? `ஆண்களுக்கு குறைந்தது ${nextMinAge} வயது நிரம்பியிருக்க வேண்டும்`
+          : `Minimum age for ${nextGender === "MALE" ? "men" : "women"} is ${nextMinAge} years`;
+      } else {
+        delete next.dob;
+      }
       return next;
     });
   };
@@ -191,22 +203,33 @@ export default function MatrimonyRegistrationModal({
 
   const validateStep1 = (): boolean => {
     const nextErrors: Record<string, string> = {};
-    if (form.nameTa.trim().length < 2) {
-      nextErrors.nameTa = isTa
-        ? "வரனின் பெயரை (தமிழ்) உள்ளிடவும்"
-        : "Please enter Tamil name";
+    if (form.name.trim().length < 2) {
+      nextErrors.name = isTa
+        ? "வரனின் பெயரை உள்ளிடவும் (குறைந்தது 2 எழுத்துகள்)"
+        : "Please enter candidate name (minimum 2 characters)";
     }
-    if (form.nameEn.trim().length < 2) {
-      nextErrors.nameEn = isTa
-        ? "ஆங்கிலப் பெயரை உள்ளிடவும்"
-        : "Please enter English name";
+
+    if (!form.dob) {
+      nextErrors.dob = isTa
+        ? `பிறந்த தேதியைத் தேர்ந்தெடுக்கவும் (${form.gender === "MALE" ? "ஆண்கள் 21+" : "பெண்கள் 18+"})`
+        : `Please select Date of Birth (${form.gender === "MALE" ? "Men 21+" : "Women 18+"})`;
+    } else {
+      const age = calculateAgeFromIso(form.dob);
+      if (age === null || age < minAgeForGender) {
+        nextErrors.dob = isTa
+          ? form.gender === "MALE"
+            ? "ஆண்களுக்கு குறைந்தது 21 வயது நிரம்பியிருக்க வேண்டும்"
+            : "பெண்களுக்கு குறைந்தது 18 வயது நிரம்பியிருக்க வேண்டும்"
+          : form.gender === "MALE"
+            ? "Men must be at least 21 years old"
+            : "Women must be at least 18 years old";
+      } else if (age > 75) {
+        nextErrors.dob = isTa
+          ? "சரியான பிறந்த தேதியைத் தேர்ந்தெடுக்கவும் (அதிகபட்சம் 75 வயது)"
+          : "Age must be 75 years or younger";
+      }
     }
-    const ageNum = Number(form.age);
-    if (!form.age || Number.isNaN(ageNum) || ageNum < 18 || ageNum > 75) {
-      nextErrors.age = isTa
-        ? "சரியான வயதை உள்ளிடவும் (18 - 75)"
-        : "Enter a valid age (18 - 75)";
-    }
+
     if (!form.kulam.trim()) {
       nextErrors.kulam = isTa ? "குலத்தை தேர்ந்தெடுக்கவும்" : "Select Kulam";
     }
@@ -225,11 +248,12 @@ export default function MatrimonyRegistrationModal({
         ? "மாவட்டத்தை தேர்ந்தெடுக்கவும்"
         : "Select district";
     }
+
     const cleanDigits = form.contactPhone.replace(/\D/g, "");
-    if (cleanDigits.length < 10) {
+    if (!/^[6-9]\d{9}$/.test(cleanDigits)) {
       nextErrors.contactPhone = isTa
-        ? "சரியான 10 இலக்க கைபேசி எண்ணை உள்ளிடவும்"
-        : "Enter a valid 10-digit mobile number";
+        ? "சரியான 10 இலக்க இந்திய கைபேசி எண்ணை உள்ளிடவும் (6, 7, 8, 9 இல் துவங்க வேண்டும்)"
+        : "Enter a valid 10-digit Indian mobile number starting with 6-9";
     }
 
     setErrors(nextErrors);
@@ -238,15 +262,25 @@ export default function MatrimonyRegistrationModal({
 
   const validateStep2 = (): boolean => {
     const nextErrors: Record<string, string> = {};
+    if (!form.horoscopeUrl.trim()) {
+      nextErrors.horoscopeUrl = isTa
+        ? "உங்கள் ஜாதகக் கோப்பை (JPG/PNG/PDF) பதிவேற்றம் செய்வது கட்டாயம்"
+        : "Uploading your own horoscope file (JPG/PNG/PDF) is mandatory";
+    }
     if (!form.horoscopeDate.trim()) {
       nextErrors.horoscopeDate = isTa
         ? "ஜாதகத் தேதியை தேர்ந்தெடுக்கவும்"
         : "Select horoscope date";
     }
-    if (!form.horoscopeUrl.trim()) {
-      nextErrors.horoscopeUrl = isTa
-        ? "அங்கீகாரத்திற்கு ஜாதக கோப்பை (JPG/PNG/PDF) பதிவேற்றம் செய்வது அவசியம்"
-        : "Uploading your horoscope file (JPG/PNG/PDF) is required for approval";
+    if (!form.raasi.trim()) {
+      nextErrors.raasi = isTa
+        ? "ராசியை தேர்ந்தெடுக்கவும் (கட்டாயம்)"
+        : "Please select Raasi (mandatory)";
+    }
+    if (!form.nakshatram.trim()) {
+      nextErrors.nakshatram = isTa
+        ? "நட்சத்திரத்தை தேர்ந்தெடுக்கவும் (கட்டாயம்)"
+        : "Please select Nakshatram (mandatory)";
     }
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
@@ -257,16 +291,17 @@ export default function MatrimonyRegistrationModal({
     setSubmitError("");
     setIsSubmitting(true);
 
-    const hasRasi = form.rasiChart.some((c) => c.trim().length > 0);
-    const hasNavamsam = form.navamsamChart.some((c) => c.trim().length > 0);
+    const trimmedName = form.name.trim();
+    const ageNum = computedAge ?? minAgeForGender;
     const formattedDob = form.dob ? formatTamilShortDate(form.dob) : undefined;
     const formattedHoroscopeDate = formatTamilShortDate(form.horoscopeDate);
+    const cleanPhone = form.contactPhone.replace(/\D/g, "");
 
     const payload = {
-      nameTa: form.nameTa.trim(),
-      nameEn: form.nameEn.trim(),
+      nameTa: trimmedName,
+      nameEn: trimmedName,
       gender: form.gender,
-      age: Number(form.age),
+      age: ageNum,
       dob: formattedDob,
       birthTime: form.birthTime.trim() || undefined,
       height: form.height.trim() || undefined,
@@ -275,8 +310,8 @@ export default function MatrimonyRegistrationModal({
       income: form.income.trim() || undefined,
       kulam: form.kulam.trim(),
       kuladeivam: form.kuladeivam.trim() || undefined,
-      raasi: form.raasi.trim() || undefined,
-      nakshatram: form.nakshatram.trim() || undefined,
+      raasi: form.raasi.trim(),
+      nakshatram: form.nakshatram.trim(),
       lagnam: form.lagnam.trim() || undefined,
       dosham: form.dosham.trim() || undefined,
       siblings: form.siblings.trim() || undefined,
@@ -284,19 +319,18 @@ export default function MatrimonyRegistrationModal({
       city: form.city.trim() || undefined,
       fatherName: form.fatherName.trim() || undefined,
       motherName: form.motherName.trim() || undefined,
-      contactPhone: form.contactPhone.trim(),
+      contactPhone: cleanPhone,
       photoUrl: form.photoUrl || undefined,
       horoscopeDate: formattedHoroscopeDate,
       horoscopeUrl: form.horoscopeUrl,
       horoscopeFileName: form.horoscopeFileName || undefined,
-      rasiChart: hasRasi ? form.rasiChart : undefined,
-      navamsamChart: hasNavamsam ? form.navamsamChart : undefined,
       expectations: form.expectations.trim() || undefined,
     };
 
     try {
-      const apiUrl =
-        process.env.NEXT_PUBLIC_API_URL || "http://localhost:3005/api";
+      const apiUrl = (
+        process.env.NEXT_PUBLIC_API_URL || "http://localhost:3005/api"
+      ).replace(/\/+$/, "");
       const res = await fetch(`${apiUrl}/matrimony`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -319,10 +353,9 @@ export default function MatrimonyRegistrationModal({
       onProfileCreated(saved);
       setStep(3);
     } catch (err) {
-      // Graceful local preview fallback when backend server is unreachable
       const prefix = form.gender === "FEMALE" ? "F" : "M";
-      const localId = `KMP-${prefix}-${Math.floor(1000 + Math.random() * 9000)}`;
-      const masked = maskPhoneClient(form.contactPhone);
+      const localId = `KMP-${prefix}-${Math.floor(100000 + Math.random() * 900000)}`;
+      const masked = maskPhoneClient(cleanPhone);
       const fallbackProfile: MatrimonyBiodataProfile = {
         id: localId,
         profileId: localId,
@@ -339,8 +372,8 @@ export default function MatrimonyRegistrationModal({
         kulam: payload.kulam,
         subKulam: null,
         kuladeivam: payload.kuladeivam || null,
-        raasi: payload.raasi || null,
-        nakshatram: payload.nakshatram || null,
+        raasi: payload.raasi,
+        nakshatram: payload.nakshatram,
         lagnam: payload.lagnam || null,
         dosham: payload.dosham || null,
         siblings: payload.siblings || null,
@@ -356,8 +389,8 @@ export default function MatrimonyRegistrationModal({
         horoscopeDate: payload.horoscopeDate,
         horoscopeUrl: payload.horoscopeUrl,
         horoscopeFileName: payload.horoscopeFileName || null,
-        rasiChart: hasRasi ? form.rasiChart : null,
-        navamsamChart: hasNavamsam ? form.navamsamChart : null,
+        rasiChart: null,
+        navamsamChart: null,
         expectations: payload.expectations || null,
         status: "PENDING",
         approvedAt: null,
@@ -392,7 +425,7 @@ export default function MatrimonyRegistrationModal({
             <div className="min-w-0">
               <h3 className="text-sm sm:text-base font-black truncate">
                 {isTa
-                  ? "புதிய வரன் & ஜாதகப் பதிவு (A4 Biodata Generator)"
+                  ? "புதிய வரன் & ஜாதகப் பதிவு (A4 Biodata)"
                   : "Register Matrimony Profile & Horoscope"}
               </h3>
               <p className="text-[11px] text-white/80 truncate">
@@ -416,7 +449,7 @@ export default function MatrimonyRegistrationModal({
         <div className="px-5 sm:px-6 py-3 bg-[#FAFAF5] border-b border-[#E2E8F0] flex items-center justify-between gap-2 text-xs shrink-0 overflow-x-auto">
           {[
             { num: 1, label: isTa ? "1. வரன் & பதவி விவரங்கள்" : "1. Profile & Career" },
-            { num: 2, label: isTa ? "2. ஜாதகம் & தேதி" : "2. Horoscope & Date" },
+            { num: 2, label: isTa ? "2. ராசி, நட்சத்திரம் & ஜாதகம்" : "2. Rasi, Star & Horoscope" },
             { num: 3, label: isTa ? "3. A4 பிரிண்ட் & டவுன்லோட்" : "3. A4 Print & Download" },
           ].map((s) => (
             <div
@@ -450,12 +483,12 @@ export default function MatrimonyRegistrationModal({
                     {isTa ? "தனியுரிமை பாதுகாப்பு:" : "Phone Privacy Protection:"}
                   </strong>{" "}
                   {isTa
-                    ? "உங்கள் கைபேசி எண் பாதுகாப்பாக சேமிக்கப்படும். ஜாதகம் சரிபார்க்கப்பட்டு நிர்வாகம் அங்கீகரிக்கும் வரை A4 சுயவிவரத்தில் 98653***** என மறைக்கப்பட்டு காட்டப்படும்."
-                    : "Your phone number stays masked (e.g. 98653*****) on the website and A4 biodata sheet until Admin verifies your horoscope and approves your profile."}
+                    ? "உங்கள் கைபேசி எண் பாதுகாப்பாக சேமிக்கப்படும். ஜாதகம் சரிபார்க்கப்பட்டு நிர்வாகம் அங்கீகரிக்கும் வரை 98653***** என மறைக்கப்பட்டு காட்டப்படும்."
+                    : "Your phone number stays masked (e.g. 98653*****) until Admin verifies your uploaded horoscope and approves your profile."}
                 </p>
               </div>
 
-              {/* Gender Selection */}
+              {/* Gender Selection (21+ Male / 18+ Female) */}
               <div>
                 <label className="block text-xs font-bold text-[#1E293B] mb-1.5">
                   {isTa ? "வரன் வகை (Bride / Groom) *" : "Profile Type *"}
@@ -463,7 +496,7 @@ export default function MatrimonyRegistrationModal({
                 <div className="grid grid-cols-2 gap-3">
                   <button
                     type="button"
-                    onClick={() => updateField("gender", "MALE")}
+                    onClick={() => handleGenderChange("MALE")}
                     className={`min-h-[44px] px-4 py-2.5 rounded-xl border-2 text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
                       form.gender === "MALE"
                         ? "border-[#15803D] bg-[#DCFCE7] text-[#14532D]"
@@ -471,11 +504,11 @@ export default function MatrimonyRegistrationModal({
                     }`}
                   >
                     <User className="w-4 h-4" />
-                    <span>மணமகன் (Groom)</span>
+                    <span>மணமகன் (Groom • 21+)</span>
                   </button>
                   <button
                     type="button"
-                    onClick={() => updateField("gender", "FEMALE")}
+                    onClick={() => handleGenderChange("FEMALE")}
                     className={`min-h-[44px] px-4 py-2.5 rounded-xl border-2 text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
                       form.gender === "FEMALE"
                         ? "border-[#15803D] bg-[#DCFCE7] text-[#14532D]"
@@ -483,105 +516,66 @@ export default function MatrimonyRegistrationModal({
                     }`}
                   >
                     <UserRound className="w-4 h-4" />
-                    <span>மணமகள் (Bride)</span>
+                    <span>மணமகள் (Bride • 18+)</span>
                   </button>
                 </div>
               </div>
 
-              {/* Personal & Career Grid */}
+              {/* Single Name + Easy DOB Picker */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                 <div>
                   <label className="block font-bold text-[#1E293B] mb-1">
-                    பெயர் (தமிழ் / Tamil Name) *
+                    {isTa
+                      ? "வரனின் பெயர் (தமிழ் அல்லது ஆங்கிலம்) *"
+                      : "Candidate Name (Tamil or English) *"}
                   </label>
                   <input
                     type="text"
-                    value={form.nameTa}
-                    onChange={(e) => updateField("nameTa", e.target.value)}
-                    placeholder="எ.கா. Dr. மனோஜ் V"
+                    value={form.name}
+                    onChange={(e) => updateField("name", e.target.value)}
+                    placeholder={
+                      isTa ? "எ.கா. Dr. மனோஜ் V / S. Anandhakumar" : "e.g. Dr. Manoj V"
+                    }
                     className={`w-full px-3.5 py-2.5 rounded-xl border text-sm font-medium outline-hidden ${
-                      errors.nameTa
+                      errors.name
                         ? "border-red-500 bg-red-50/30"
                         : "border-[#CBD5E1] focus:border-[#15803D]"
                     }`}
                   />
-                  {errors.nameTa && (
+                  {errors.name && (
                     <p className="text-[11px] font-bold text-red-600 mt-1 flex items-center gap-1">
-                      <AlertCircle className="w-3.5 h-3.5" /> {errors.nameTa}
+                      <AlertCircle className="w-3.5 h-3.5" /> {errors.name}
                     </p>
                   )}
                 </div>
 
                 <div>
                   <label className="block font-bold text-[#1E293B] mb-1">
-                    பெயர் (ஆங்கிலம் / English Name) *
+                    {isTa ? "பிறந்த நேரம் (Birth Time)" : "Birth Time"}
                   </label>
                   <input
                     type="text"
-                    value={form.nameEn}
-                    onChange={(e) => updateField("nameEn", e.target.value)}
-                    placeholder="e.g. Dr. Manoj V"
-                    className={`w-full px-3.5 py-2.5 rounded-xl border text-sm font-medium outline-hidden ${
-                      errors.nameEn
-                        ? "border-red-500 bg-red-50/30"
-                        : "border-[#CBD5E1] focus:border-[#15803D]"
-                    }`}
+                    value={form.birthTime}
+                    onChange={(e) => updateField("birthTime", e.target.value)}
+                    placeholder="01:35 AM"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#CBD5E1] focus:border-[#15803D] text-sm font-medium outline-hidden"
                   />
-                  {errors.nameEn && (
-                    <p className="text-[11px] font-bold text-red-600 mt-1 flex items-center gap-1">
-                      <AlertCircle className="w-3.5 h-3.5" /> {errors.nameEn}
-                    </p>
-                  )}
                 </div>
 
-                <div>
-                  <label className="block font-bold text-[#1E293B] mb-1">
-                    வயது (Age) *
-                  </label>
-                  <input
-                    type="number"
-                    min={18}
-                    max={75}
-                    value={form.age}
-                    onChange={(e) => updateField("age", e.target.value)}
-                    placeholder="27"
-                    className={`w-full px-3.5 py-2.5 rounded-xl border text-sm font-medium outline-hidden ${
-                      errors.age
-                        ? "border-red-500 bg-red-50/30"
-                        : "border-[#CBD5E1] focus:border-[#15803D]"
-                    }`}
+                {/* Clear Year/Month/Day DOB Picker enforcing 21+ Male / 18+ Female */}
+                <div className="sm:col-span-2">
+                  <DateOfBirthPicker
+                    value={form.dob}
+                    onChange={(iso) => updateField("dob", iso)}
+                    lang={lang}
+                    error={errors.dob}
+                    minAge={minAgeForGender}
+                    maxAge={75}
+                    labelTa={`பிறந்த தேதி (Date of Birth — ${form.gender === "MALE" ? "ஆண்கள் 21+ வயது" : "பெண்கள் 18+ வயது"}) *`}
+                    labelEn={`Date of Birth (${form.gender === "MALE" ? "Men 21+ yrs" : "Women 18+ yrs"}) *`}
+                    helperTa={`ஆண்டு → மாதம் → நாள் எனத் தேர்ந்தெடுக்கவும் (${form.gender === "MALE" ? "ஆண்கள் 21 வயதுக்கு மேல்" : "பெண்கள் 18 வயதுக்கு மேல்"} மட்டுமே)`}
+                    helperEn={`Select Year → Month → Day (${form.gender === "MALE" ? "Men 21+ years only" : "Women 18+ years only"})`}
                   />
-                  {errors.age && (
-                    <p className="text-[11px] font-bold text-red-600 mt-1 flex items-center gap-1">
-                      <AlertCircle className="w-3.5 h-3.5" /> {errors.age}
-                    </p>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div>
-                    <label className="block font-bold text-[#1E293B] mb-1">
-                      பிறந்த தேதி (DOB)
-                    </label>
-                    <input
-                      type="date"
-                      value={form.dob}
-                      onChange={(e) => updateField("dob", e.target.value)}
-                      className="w-full px-3 py-2.5 rounded-xl border border-[#CBD5E1] focus:border-[#15803D] text-sm font-medium outline-hidden"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-bold text-[#1E293B] mb-1">
-                      பிறந்த நேரம் (Birth Time)
-                    </label>
-                    <input
-                      type="text"
-                      value={form.birthTime}
-                      onChange={(e) => updateField("birthTime", e.target.value)}
-                      placeholder="01:35 AM"
-                      className="w-full px-3 py-2.5 rounded-xl border border-[#CBD5E1] focus:border-[#15803D] text-sm font-medium outline-hidden"
-                    />
-                  </div>
                 </div>
 
                 <div>
@@ -794,14 +788,18 @@ export default function MatrimonyRegistrationModal({
 
                 <div>
                   <label className="block font-bold text-[#1E293B] mb-1">
-                    கைபேசி எண் (Phone — Masked until Approved) *
+                    கைபேசி எண் (10-Digit Phone — Masked until Approved) *
                   </label>
                   <input
                     type="tel"
-                    maxLength={14}
+                    inputMode="numeric"
+                    maxLength={10}
                     value={form.contactPhone}
                     onChange={(e) =>
-                      updateField("contactPhone", e.target.value)
+                      updateField(
+                        "contactPhone",
+                        e.target.value.replace(/\D/g, "").slice(0, 10),
+                      )
                     }
                     placeholder="9865341289"
                     className={`w-full px-3.5 py-2.5 rounded-xl border text-sm font-mono font-bold outline-hidden ${
@@ -810,7 +808,7 @@ export default function MatrimonyRegistrationModal({
                         : "border-[#CBD5E1] focus:border-[#15803D]"
                     }`}
                   />
-                  {form.contactPhone.replace(/\D/g, "").length >= 6 && (
+                  {form.contactPhone.length >= 6 && (
                     <p className="text-[11px] text-[#475569] mt-1">
                       அங்கீகாரத்திற்கு முன் காட்சி:{" "}
                       <strong className="font-mono text-[#991B1B]">
@@ -857,10 +855,39 @@ export default function MatrimonyRegistrationModal({
             </div>
           )}
 
-          {/* STEP 2: HOROSCOPE UPLOAD, DATE & CHARTS */}
+          {/* STEP 2: MANDATORY RAASI / NAKSHATRAM & USER-UPLOADED JATHAGAM ONLY */}
           {step === 2 && (
             <div className="space-y-5">
-              {/* Horoscope Upload Box */}
+              {/* How to Upload Jathagam Step-by-Step Guide */}
+              <div className="p-4 rounded-2xl bg-[#F0FDF4] border border-[#86EFAC] space-y-2 text-xs">
+                <div className="flex items-center gap-2 font-extrabold text-[#14532D]">
+                  <Info className="w-4 h-4 text-[#15803D] shrink-0" />
+                  <span>
+                    {isTa
+                      ? "ஜாதகம் பதிவேற்றுவது எப்படி? (How to Upload Jathagam)"
+                      : "How to Upload Your Jathagam (Horoscope)"}
+                  </span>
+                </div>
+                <ol className="list-decimal list-inside space-y-1 text-[#334155] leading-relaxed">
+                  <li>
+                    {isTa
+                      ? "உங்கள் அசல் ஜாதகத் தாள் / ஜாதகக் கட்டத்தை தெளிவான புகைப்படம் (JPG/PNG) அல்லது PDF கோப்பாக தயார் செய்யவும்."
+                      : "Take a clear photo (JPG/PNG) or prepare a PDF copy of your original Jathagam document."}
+                  </li>
+                  <li>
+                    {isTa
+                      ? "கீழே உள்ள 'Choose File' பொத்தானை அழுத்தி உங்கள் ஜாதகக் கோப்பைத் தேர்ந்தெடுக்கவும் (கட்டங்கள் தனியாக நிரப்பத் தேவையில்லை)."
+                      : "Tap 'Choose File' below to attach your Jathagam file directly (no need to fill Kattam grids manually)."}
+                  </li>
+                  <li>
+                    {isTa
+                      ? "கீழே ஜாதக முன்னோட்டம் தெரிந்ததும், ராசி மற்றும் நட்சத்திரத்தை கட்டாயமாகத் தேர்ந்தெடுத்து சமர்ப்பிக்கவும்."
+                      : "Verify the preview below, select your mandatory Raasi & Nakshatram, and submit."}
+                  </li>
+                </ol>
+              </div>
+
+              {/* Mandatory User Horoscope Upload Box */}
               <div
                 className={`p-4 rounded-2xl border-2 border-dashed space-y-3 ${
                   errors.horoscopeUrl
@@ -878,13 +905,13 @@ export default function MatrimonyRegistrationModal({
                     <div>
                       <h4 className="text-sm font-extrabold text-[#14532D]">
                         {isTa
-                          ? "ஜாதகம் பதிவேற்றம் (Upload Horoscope — JPG / PNG / PDF) *"
-                          : "Upload Horoscope Document (JPG / PNG / PDF) *"}
+                          ? "உங்கள் ஜாதகம் பதிவேற்றம் (Upload Jathagam — JPG / PNG / PDF) *"
+                          : "Upload Your Jathagam Document (JPG / PNG / PDF) *"}
                       </h4>
                       <p className="text-xs text-[#475569] mt-0.5">
                         {isTa
-                          ? "அங்கீகாரம் கிடைத்து போன் எண் வெளியிட ஜாதகத்தை பதிவேற்றம் செய்வது கட்டாயம்."
-                          : "Required before Admin can approve and unlock your phone number."}
+                          ? "நீங்கள் பதிவேற்றும் ஜாதகம் மட்டுமே A4 சுயவிவரத்தில் இணைக்கப்படும்."
+                          : "Only your uploaded Jathagam will be attached to the A4 profile."}
                       </p>
                     </div>
                   </div>
@@ -916,7 +943,7 @@ export default function MatrimonyRegistrationModal({
                       <p className="text-[11px] text-[#475569]">
                         {isTa
                           ? "ஜாதகம் வெற்றிகரமாக இணைக்கப்பட்டது"
-                          : "Horoscope attached successfully"}
+                          : "Jathagam attached successfully"}
                       </p>
                     </div>
                   </div>
@@ -930,68 +957,61 @@ export default function MatrimonyRegistrationModal({
                 )}
               </div>
 
-              {/* Horoscope Date + Astrology Dropdowns */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+              {/* Mandatory Raasi, Nakshatram + Clear Horoscope Date */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                 <div>
                   <label className="block font-bold text-[#1E293B] mb-1">
-                    <span className="inline-flex items-center gap-1">
-                      <Calendar className="w-3.5 h-3.5 text-[#15803D]" />
-                      ஜாதகத் தேதி (Horoscope Date) *
-                    </span>
-                  </label>
-                  <input
-                    type="date"
-                    value={form.horoscopeDate}
-                    onChange={(e) =>
-                      updateField("horoscopeDate", e.target.value)
-                    }
-                    className={`w-full px-3.5 py-2.5 rounded-xl border text-sm font-medium outline-hidden ${
-                      errors.horoscopeDate
-                        ? "border-red-500 bg-red-50/30"
-                        : "border-[#CBD5E1] focus:border-[#15803D]"
-                    }`}
-                  />
-                  {errors.horoscopeDate && (
-                    <p className="text-[11px] font-bold text-red-600 mt-1">
-                      {errors.horoscopeDate}
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block font-bold text-[#1E293B] mb-1">
-                    ராசி (Rasi)
+                    ராசி (Rasi) *
                   </label>
                   <select
                     value={form.raasi}
                     onChange={(e) => updateField("raasi", e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#CBD5E1] focus:border-[#15803D] text-sm font-medium bg-white outline-hidden"
+                    className={`w-full px-3.5 py-2.5 rounded-xl border text-sm font-medium bg-white outline-hidden ${
+                      errors.raasi
+                        ? "border-red-500 bg-red-50/30"
+                        : "border-[#CBD5E1] focus:border-[#15803D]"
+                    }`}
                   >
-                    <option value="">ராசி தேர்ந்தெடுக்கவும்</option>
+                    <option value="">ராசி தேர்ந்தெடுக்கவும் *</option>
                     {RAASI_OPTIONS.map((r) => (
                       <option key={r} value={r}>
                         {r}
                       </option>
                     ))}
                   </select>
+                  {errors.raasi && (
+                    <p className="text-[11px] font-bold text-red-600 mt-1 flex items-center gap-1">
+                      <AlertCircle className="w-3.5 h-3.5" /> {errors.raasi}
+                    </p>
+                  )}
                 </div>
 
                 <div>
                   <label className="block font-bold text-[#1E293B] mb-1">
-                    நட்சத்திரம் (Nakshatram)
+                    நட்சத்திரம் (Nakshatram) *
                   </label>
                   <select
                     value={form.nakshatram}
                     onChange={(e) => updateField("nakshatram", e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#CBD5E1] focus:border-[#15803D] text-sm font-medium bg-white outline-hidden"
+                    className={`w-full px-3.5 py-2.5 rounded-xl border text-sm font-medium bg-white outline-hidden ${
+                      errors.nakshatram
+                        ? "border-red-500 bg-red-50/30"
+                        : "border-[#CBD5E1] focus:border-[#15803D]"
+                    }`}
                   >
-                    <option value="">நட்சத்திரம் தேர்ந்தெடுக்கவும்</option>
+                    <option value="">நட்சத்திரம் தேர்ந்தெடுக்கவும் *</option>
                     {NAKSHATRAM_OPTIONS.map((n) => (
                       <option key={n} value={n}>
                         {n}
                       </option>
                     ))}
                   </select>
+                  {errors.nakshatram && (
+                    <p className="text-[11px] font-bold text-red-600 mt-1 flex items-center gap-1">
+                      <AlertCircle className="w-3.5 h-3.5" />{" "}
+                      {errors.nakshatram}
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -1012,7 +1032,7 @@ export default function MatrimonyRegistrationModal({
                   </select>
                 </div>
 
-                <div className="sm:col-span-2">
+                <div>
                   <label className="block font-bold text-[#1E293B] mb-1">
                     தோஷம் (Dosham)
                   </label>
@@ -1028,25 +1048,20 @@ export default function MatrimonyRegistrationModal({
                     ))}
                   </select>
                 </div>
-              </div>
 
-              {/* Interactive Rasi & Navamsam 4x4 Chart Editors */}
-              <div>
-                <h4 className="text-xs font-extrabold text-[#14532D] mb-2">
-                  {isTa
-                    ? "ராசி & நவாம்சம் கட்டம் (A4 பிரிண்ட் ஷீட்டில் அச்சிடப்படும் — விருப்பம்)"
-                    : "Rasi & Navamsam Grids (Printed directly on the A4 Biodata Sheet — Optional)"}
-                </h4>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <SouthIndianChartEditor
-                    title="ராசி"
-                    value={form.rasiChart}
-                    onChange={(next) => updateField("rasiChart", next)}
-                  />
-                  <SouthIndianChartEditor
-                    title="நவாம்சம்"
-                    value={form.navamsamChart}
-                    onChange={(next) => updateField("navamsamChart", next)}
+                <div className="sm:col-span-2">
+                  <DateOfBirthPicker
+                    value={form.horoscopeDate}
+                    onChange={(iso) => updateField("horoscopeDate", iso)}
+                    lang={lang}
+                    error={errors.horoscopeDate}
+                    minAge={0}
+                    maxAge={30}
+                    showAgeBadge={false}
+                    labelTa="ஜாதகத் தேதி (Horoscope Date) *"
+                    labelEn="Horoscope Date (Year / Month / Day) *"
+                    helperTa="ஜாதகம் எழுதிய / பதிவு செய்யும் தேதியைத் தேர்ந்தெடுக்கவும்"
+                    helperEn="Select the horoscope date (Year / Month / Day)"
                   />
                 </div>
               </div>

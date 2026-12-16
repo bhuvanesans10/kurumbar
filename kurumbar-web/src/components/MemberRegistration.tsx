@@ -880,9 +880,12 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
                       <span className="absolute left-3.5 top-2.5 text-xs font-bold text-[#475569]">+91</span>
                       <input
                         type="tel"
+                        inputMode="numeric"
                         maxLength={10}
                         value={formData.mobile}
-                        onChange={(e) => updateField("mobile", e.target.value)}
+                        onChange={(e) =>
+                          updateField("mobile", e.target.value.replace(/\D/g, "").slice(0, 10))
+                        }
                         className={`w-full pl-12 pr-4 py-2.5 rounded-xl border outline-hidden font-medium text-sm ${
                           errors.mobile ? "border-red-500 bg-red-50/30" : "border-[#E2E8F0] focus:border-[#15803D]"
                         }`}

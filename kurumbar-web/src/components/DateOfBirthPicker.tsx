@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Calendar, AlertCircle } from "lucide-react";
 import {
   DOB_MONTHS,
@@ -19,6 +19,11 @@ interface DateOfBirthPickerProps {
   error?: string;
   minAge?: number;
   maxAge?: number;
+  labelTa?: string;
+  labelEn?: string;
+  helperTa?: string;
+  helperEn?: string;
+  showAgeBadge?: boolean;
 }
 
 export default function DateOfBirthPicker({
@@ -28,6 +33,11 @@ export default function DateOfBirthPicker({
   error,
   minAge = 18,
   maxAge = 100,
+  labelTa,
+  labelEn,
+  helperTa,
+  helperEn,
+  showAgeBadge = true,
 }: DateOfBirthPickerProps) {
   const isTa = lang === "ta";
   const initialParsed = parseIsoDate(value);
@@ -42,61 +52,88 @@ export default function DateOfBirthPicker({
     initialParsed ? String(initialParsed.year) : "",
   );
 
+  // Sync when parent updates `value` externally (e.g. reset or prefill)
+  useEffect(() => {
+    const parsed = parseIsoDate(value);
+    if (parsed) {
+      setSelectedYear(String(parsed.year));
+      setSelectedMonth(String(parsed.month));
+      setSelectedDay(String(parsed.day));
+    } else if (!value) {
+      setSelectedYear("");
+      setSelectedMonth("");
+      setSelectedDay("");
+    }
+  }, [value]);
+
+  const now = new Date();
+  const maxEligibleYear = now.getFullYear() - minAge;
+  const currentMonth = now.getMonth() + 1;
+  const currentDay = now.getDate();
+
   const years = useMemo(
     () => getEligibleBirthYears(minAge, maxAge),
     [minAge, maxAge],
   );
 
-  const yearGroups = useMemo(() => {
-    const groups: Array<{ label: string; years: number[] }> = [];
-    const buckets = new Map<number, number[]>();
-    for (const y of years) {
-      const decade = Math.floor(y / 10) * 10;
-      const list = buckets.get(decade) ?? [];
-      list.push(y);
-      buckets.set(decade, list);
-    }
-    for (const list of buckets.values()) {
-      const high = list[0];
-      const low = list[list.length - 1];
-      groups.push({
-        label: high === low ? `${high}` : `${low} – ${high}`,
-        years: list,
-      });
-    }
-    return groups;
-  }, [years]);
+  const isCutoffYear =
+    selectedYear !== "" && Number(selectedYear) === maxEligibleYear;
+
+  const availableMonths = useMemo(() => {
+    if (!isCutoffYear) return DOB_MONTHS;
+    return DOB_MONTHS.filter((m) => m.value <= currentMonth);
+  }, [isCutoffYear, currentMonth]);
 
   const maxDays = useMemo(() => {
     const m = selectedMonth ? Number(selectedMonth) : 1;
     const y = selectedYear ? Number(selectedYear) : undefined;
-    return getDaysInMonth(m, y);
-  }, [selectedMonth, selectedYear]);
+    const monthDays = getDaysInMonth(m, y);
+    if (isCutoffYear && Number(selectedMonth) === currentMonth) {
+      return Math.min(monthDays, currentDay);
+    }
+    return monthDays;
+  }, [selectedMonth, selectedYear, isCutoffYear, currentMonth, currentDay]);
 
   const days = useMemo(
     () => Array.from({ length: maxDays }, (_, idx) => idx + 1),
     [maxDays],
   );
 
-  const emitDateChange = (nextDay: string, nextMonth: string, nextYear: string) => {
-    let clampedDay = nextDay;
-    if (nextDay && nextMonth) {
-      const limit = getDaysInMonth(
-        Number(nextMonth),
+  const emitDateChange = (
+    nextDay: string,
+    nextMonth: string,
+    nextYear: string,
+  ) => {
+    let validMonth = nextMonth;
+    let validDay = nextDay;
+
+    const cutoff =
+      nextYear !== "" && Number(nextYear) === maxEligibleYear;
+
+    if (cutoff && validMonth && Number(validMonth) > currentMonth) {
+      validMonth = String(currentMonth);
+    }
+
+    if (validDay && validMonth) {
+      let limit = getDaysInMonth(
+        Number(validMonth),
         nextYear ? Number(nextYear) : undefined,
       );
-      if (Number(nextDay) > limit) {
-        clampedDay = String(limit);
+      if (cutoff && Number(validMonth) === currentMonth) {
+        limit = Math.min(limit, currentDay);
+      }
+      if (Number(validDay) > limit) {
+        validDay = String(limit);
       }
     }
 
-    setSelectedDay(clampedDay);
-    setSelectedMonth(nextMonth);
+    setSelectedDay(validDay);
+    setSelectedMonth(validMonth);
     setSelectedYear(nextYear);
 
-    if (clampedDay && nextMonth && nextYear) {
+    if (validDay && validMonth && nextYear) {
       onChange(
-        buildIsoDate(Number(nextYear), Number(nextMonth), Number(clampedDay)),
+        buildIsoDate(Number(nextYear), Number(validMonth), Number(validDay)),
       );
     } else if (value) {
       onChange("");
@@ -120,27 +157,73 @@ export default function DateOfBirthPicker({
       : "border-[#E2E8F0] focus:border-[#15803D] text-[#1E293B]"
   }`;
 
+  const resolvedLabel = isTa
+    ? labelTa || "பிறந்த தேதி (Date of Birth) *"
+    : labelEn || "Date of Birth (Year / Month / Day) *";
+
+  const resolvedHelper = isTa
+    ? helperTa || `ஆண்டு → மாதம் → நாள் என எளிதாகத் தேர்ந்தெடுக்கவும் (குறைந்தது ${minAge} வயது)`
+    : helperEn || `Select Year → Month → Day (minimum age ${minAge} years)`;
+
   return (
     <div>
       <label className="flex items-center justify-between text-xs font-bold text-[#1E293B] uppercase mb-1.5">
         <span className="inline-flex items-center gap-1.5">
           <Calendar className="w-3.5 h-3.5 text-[#15803D]" />
-          <span>
-            {isTa
-              ? "பிறந்த தேதி (Date of Birth) *"
-              : "Date of Birth (Day / Month / Year) *"}
-          </span>
+          <span>{resolvedLabel}</span>
         </span>
       </label>
 
       <div className="grid grid-cols-12 gap-2">
-        {/* Year First or Easy 3-box Day / Month / Year — standard Indian DD / MM / YYYY order with prominent Year */}
+        {/* Year first so month/day limits are enforced immediately */}
+        <div className="col-span-4">
+          <span className="block text-[10px] font-bold text-[#14532D] mb-1">
+            {isTa ? "ஆண்டு (Year)" : "Year"}
+          </span>
+          <select
+            aria-label={isTa ? "ஆண்டு" : "Year"}
+            value={selectedYear}
+            onChange={(e) =>
+              emitDateChange(selectedDay, selectedMonth, e.target.value)
+            }
+            className={selectBaseClass}
+          >
+            <option value="">{isTa ? "ஆண்டு" : "YYYY"}</option>
+            {years.map((y) => (
+              <option key={y} value={String(y)}>
+                {y}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="col-span-5">
+          <span className="block text-[10px] font-bold text-[#64748B] mb-1">
+            {isTa ? "மாதம் (Month)" : "Month"}
+          </span>
+          <select
+            aria-label={isTa ? "மாதம்" : "Month"}
+            value={selectedMonth}
+            onChange={(e) =>
+              emitDateChange(selectedDay, e.target.value, selectedYear)
+            }
+            className={selectBaseClass}
+          >
+            <option value="">{isTa ? "மாதம்" : "Month"}</option>
+            {availableMonths.map((m) => (
+              <option key={m.value} value={String(m.value)}>
+                {isTa ? m.labelTa : m.labelEn}
+              </option>
+            ))}
+          </select>
+        </div>
+
         <div className="col-span-3">
           <span className="block text-[10px] font-bold text-[#64748B] mb-1">
             {isTa ? "நாள் (Day)" : "Day"}
           </span>
           <select
-            aria-label={isTa ? "பிறந்த நாள்" : "Birth Day"}
+            aria-label={isTa ? "நாள்" : "Day"}
             value={selectedDay}
             onChange={(e) =>
               emitDateChange(e.target.value, selectedMonth, selectedYear)
@@ -152,52 +235,6 @@ export default function DateOfBirthPicker({
               <option key={d} value={String(d)}>
                 {String(d).padStart(2, "0")}
               </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="col-span-5">
-          <span className="block text-[10px] font-bold text-[#64748B] mb-1">
-            {isTa ? "மாதம் (Month)" : "Month"}
-          </span>
-          <select
-            aria-label={isTa ? "பிறந்த மாதம்" : "Birth Month"}
-            value={selectedMonth}
-            onChange={(e) =>
-              emitDateChange(selectedDay, e.target.value, selectedYear)
-            }
-            className={selectBaseClass}
-          >
-            <option value="">{isTa ? "மாதம்" : "Month"}</option>
-            {DOB_MONTHS.map((m) => (
-              <option key={m.value} value={String(m.value)}>
-                {isTa ? m.labelTa : m.labelEn}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="col-span-4">
-          <span className="block text-[10px] font-bold text-[#14532D] mb-1">
-            {isTa ? "ஆண்டு (Year)" : "Year"}
-          </span>
-          <select
-            aria-label={isTa ? "பிறந்த ஆண்டு" : "Birth Year"}
-            value={selectedYear}
-            onChange={(e) =>
-              emitDateChange(selectedDay, selectedMonth, e.target.value)
-            }
-            className={selectBaseClass}
-          >
-            <option value="">{isTa ? "ஆண்டு" : "YYYY"}</option>
-            {yearGroups.map((group) => (
-              <optgroup key={group.label} label={group.label}>
-                {group.years.map((y) => (
-                  <option key={y} value={String(y)}>
-                    {y}
-                  </option>
-                ))}
-              </optgroup>
             ))}
           </select>
         </div>
@@ -216,18 +253,16 @@ export default function DateOfBirthPicker({
             {isTa ? "தேர்ந்தெடுத்த தேதி:" : "Selected:"}{" "}
             <span className="font-mono">{formatDobDisplay(completeIso)}</span>
           </span>
-          <span>
-            {isTa ? `வயது: ${age} ஆண்டுகள்` : `Age: ${age} yrs`}
-          </span>
+          {showAgeBadge && (
+            <span>
+              {isTa ? `வயது: ${age} ஆண்டுகள்` : `Age: ${age} yrs`}
+            </span>
+          )}
         </div>
       )}
 
       {!completeIso && !error && (
-        <p className="text-[11px] text-[#64748B] mt-1">
-          {isTa
-            ? "நாள், மாதம், ஆண்டை தனித்தனியாக எளிதாகத் தேர்ந்தெடுக்கவும் (குறைந்தது 18 வயது)"
-            : "Pick Day, Month, and Year directly (minimum age 18 years)"}
-        </p>
+        <p className="text-[11px] text-[#64748B] mt-1">{resolvedHelper}</p>
       )}
 
       {error && (

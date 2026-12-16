@@ -538,9 +538,15 @@ export async function renderBiodataToCanvas(
       ? "/images/realistic/bride_priyadarshini.jpg"
       : "/images/realistic/groom_karthikeyan.jpg";
 
-  const [logoImg, photoImg] = await Promise.all([
+  const isPdfHoroscope = Boolean(
+    profile.horoscopeUrl?.startsWith("data:application/pdf"),
+  );
+  const [logoImg, photoImg, horoscopeImg] = await Promise.all([
     loadCanvasImage(OFFICIAL_BIODATA_LOGO_URL),
     loadCanvasImage(profile.photoUrl || defaultPhoto),
+    profile.horoscopeUrl && !isPdfHoroscope
+      ? loadCanvasImage(profile.horoscopeUrl)
+      : Promise.resolve(null),
   ]);
 
   // 1. Crisp A4 white sheet + subtle border
@@ -728,31 +734,84 @@ export async function renderBiodataToCanvas(
     photoW - 16,
   );
 
-  // 6. Bottom Horoscope Charts Row (ராசி & நவாம்சம்)
+  // 6. Bottom Horoscope Section: Render legacy Kattam grids ONLY if populated; otherwise render user-uploaded Jathagam
+  const hasChartData = Boolean(
+    profile.rasiChart?.some((c) => c.trim().length > 0) ||
+      profile.navamsamChart?.some((c) => c.trim().length > 0),
+  );
   const chartSize = 440;
   const chartY = Math.max(currentY + 34, 1656);
   const clampedChartY = Math.min(chartY, HEIGHT - chartSize - 110);
-  const leftChartX = 110;
-  const rightChartX = WIDTH - 110 - chartSize;
 
-  drawSouthIndianChartCanvas(
-    ctx,
-    leftChartX,
-    clampedChartY,
-    chartSize,
-    "ராசி",
-    profile.rasiChart,
-    fontFamily,
-  );
-  drawSouthIndianChartCanvas(
-    ctx,
-    rightChartX,
-    clampedChartY,
-    chartSize,
-    "நவாம்சம்",
-    profile.navamsamChart,
-    fontFamily,
-  );
+  if (hasChartData) {
+    const leftChartX = 110;
+    const rightChartX = WIDTH - 110 - chartSize;
+
+    drawSouthIndianChartCanvas(
+      ctx,
+      leftChartX,
+      clampedChartY,
+      chartSize,
+      "ராசி",
+      profile.rasiChart,
+      fontFamily,
+    );
+    drawSouthIndianChartCanvas(
+      ctx,
+      rightChartX,
+      clampedChartY,
+      chartSize,
+      "நவாம்சம்",
+      profile.navamsamChart,
+      fontFamily,
+    );
+  } else {
+    const boxX = 110;
+    const boxW = WIDTH - 220;
+    const boxH = chartSize;
+    ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
+    ctx.fillRect(boxX, clampedChartY, boxW, boxH);
+    ctx.strokeStyle = "#CBD5E1";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(boxX, clampedChartY, boxW, boxH);
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = `800 22px ${fontFamily}`;
+    ctx.fillStyle = "#14532D";
+    ctx.fillText(
+      "பதிவேற்றிய ஜாதகம் (Uploaded Jathagam)",
+      WIDTH / 2,
+      clampedChartY + 26,
+    );
+
+    if (horoscopeImg) {
+      drawContainImage(
+        ctx,
+        horoscopeImg,
+        boxX + 20,
+        clampedChartY + 48,
+        boxW - 40,
+        boxH - 64,
+      );
+    } else if (isPdfHoroscope && profile.hasHoroscope) {
+      ctx.font = `700 22px ${fontFamily}`;
+      ctx.fillStyle = "#1E293B";
+      ctx.fillText(
+        `PDF ஜாதக ஆவணம் இணைக்கப்பட்டுள்ளது (${profile.horoscopeFileName || "horoscope.pdf"})`,
+        WIDTH / 2,
+        clampedChartY + boxH / 2 + 12,
+      );
+    } else {
+      ctx.font = `700 20px ${fontFamily}`;
+      ctx.fillStyle = "#64748B";
+      ctx.fillText(
+        "ஜாதகம் பதிவேற்றப்படவில்லை",
+        WIDTH / 2,
+        clampedChartY + boxH / 2 + 12,
+      );
+    }
+  }
 
   // 7. Clean Footer Bar
   ctx.textAlign = "center";

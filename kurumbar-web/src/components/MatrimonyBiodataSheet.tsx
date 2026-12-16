@@ -173,10 +173,16 @@ export default function MatrimonyBiodataSheet({
   }, []);
 
   const rows = buildBiodataRows(profile);
-  const isApprovedUnlocked =
-    profile.isPhoneVisible &&
-    profile.status === "APPROVED" &&
-    profile.hasHoroscope;
+  const isPdfHoroscope = Boolean(
+    profile.horoscopeUrl?.startsWith("data:application/pdf"),
+  );
+  const hasRasiChart = Boolean(
+    profile.rasiChart?.some((c) => c.trim().length > 0),
+  );
+  const hasNavamsamChart = Boolean(
+    profile.navamsamChart?.some((c) => c.trim().length > 0),
+  );
+  const hasChartGrids = hasRasiChart || hasNavamsamChart;
 
   const fallbackPhoto =
     profile.gender === "FEMALE"
@@ -248,9 +254,10 @@ export default function MatrimonyBiodataSheet({
     }
   };
 
-  const isPdfHoroscope = Boolean(
-    profile.horoscopeUrl?.startsWith("data:application/pdf"),
-  );
+  const isApprovedUnlocked =
+    profile.status === "APPROVED" &&
+    profile.hasHoroscope &&
+    profile.isPhoneVisible;
 
   return (
     <div className="space-y-4">
@@ -634,15 +641,44 @@ export default function MatrimonyBiodataSheet({
                 </div>
               </div>
 
-              {/* Bottom Horoscope Grids (ராசி & நவாம்சம்) */}
+              {/* Bottom Horoscope Section: User-Uploaded Jathagam or Legacy Kattam Grids */}
               <div className="pt-4">
-                <div className="flex items-center justify-around gap-6 px-4">
-                  <SouthIndianChartBox title="ராசி" houses={profile.rasiChart} />
-                  <SouthIndianChartBox
-                    title="நவாம்சம்"
-                    houses={profile.navamsamChart}
-                  />
-                </div>
+                {hasChartGrids ? (
+                  <div className="flex items-center justify-around gap-6 px-4">
+                    <SouthIndianChartBox title="ராசி" houses={profile.rasiChart} />
+                    <SouthIndianChartBox
+                      title="நவாம்சம்"
+                      houses={profile.navamsamChart}
+                    />
+                  </div>
+                ) : profile.hasHoroscope && profile.horoscopeUrl ? (
+                  <div className="border-2 border-[#CBD5E1] rounded-lg bg-white/95 p-3">
+                    <div className="text-center text-[11px] font-extrabold text-[#14532D] mb-2">
+                      பதிவேற்றிய ஜாதகம் (Uploaded Jathagam)
+                      {profile.horoscopeFileName ? ` • ${profile.horoscopeFileName}` : ""}
+                    </div>
+                    {isPdfHoroscope ? (
+                      <div className="h-[190px] flex flex-col items-center justify-center gap-2 bg-[#FAFAF5] border border-[#E2E8F0] rounded text-xs font-bold text-[#14532D]">
+                        <FileText className="w-8 h-8 text-[#15803D]" />
+                        <span>
+                          PDF ஜாதக ஆவணம் இணைக்கப்பட்டுள்ளது ({profile.horoscopeFileName || "horoscope.pdf"})
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="h-[220px] flex items-center justify-center overflow-hidden bg-white">
+                        <img
+                          src={profile.horoscopeUrl}
+                          alt="Uploaded Jathagam"
+                          className="max-h-[216px] w-auto object-contain"
+                        />
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="border border-dashed border-[#CBD5E1] rounded-lg bg-[#FAFAF5] p-6 text-center text-xs font-bold text-[#64748B]">
+                    ஜாதகம் பதிவேற்றப்படவில்லை (No Jathagam Uploaded)
+                  </div>
+                )}
                 <p className="text-center text-[10px] font-semibold text-[#64748B] mt-3">
                   {headerConfig.centerTitleTa} • {headerConfig.contactNo} •
                   www.kurumbar.org
