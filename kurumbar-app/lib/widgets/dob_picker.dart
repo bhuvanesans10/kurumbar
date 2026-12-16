@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:kurumbar/utils/design_system.dart';
 import 'package:kurumbar/utils/dob_utils.dart';
 
-/// User-friendly Day / Month / Year Date of Birth picker with a decade-grouped
-/// Year bottom sheet so users can select any birth year in 2 taps.
+/// User-friendly Year -> Month -> Day date picker with dynamic age cutoffs
+/// (e.g., 21+ for Men, 18+ for Women, or 0+ for Horoscope dates).
 class DateOfBirthPicker extends StatefulWidget {
   const DateOfBirthPicker({
     super.key,
@@ -12,6 +12,12 @@ class DateOfBirthPicker extends StatefulWidget {
     required this.isTa,
     this.minAge = 18,
     this.maxAge = 100,
+    this.labelTa,
+    this.labelEn,
+    this.helperTa,
+    this.helperEn,
+    this.showAgeBadge = true,
+    this.referenceDate,
   });
 
   final String value;
@@ -19,6 +25,12 @@ class DateOfBirthPicker extends StatefulWidget {
   final bool isTa;
   final int minAge;
   final int maxAge;
+  final String? labelTa;
+  final String? labelEn;
+  final String? helperTa;
+  final String? helperEn;
+  final bool showAgeBadge;
+  final DateTime? referenceDate;
 
   @override
   State<DateOfBirthPicker> createState() => _DateOfBirthPickerState();
@@ -38,8 +50,14 @@ class _DateOfBirthPickerState extends State<DateOfBirthPicker> {
   @override
   void didUpdateWidget(covariant DateOfBirthPicker oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.value != widget.value && widget.value.isNotEmpty) {
-      _syncFromValue(widget.value);
+    if (oldWidget.value != widget.value) {
+      if (widget.value.isEmpty) {
+        _day = null;
+        _month = null;
+        _year = null;
+      } else {
+        _syncFromValue(widget.value);
+      }
     }
   }
 
@@ -54,11 +72,25 @@ class _DateOfBirthPickerState extends State<DateOfBirthPicker> {
 
   void _updateParts({int? day, int? month, int? year}) {
     var nextDay = day ?? _day;
-    final nextMonth = month ?? _month;
+    var nextMonth = month ?? _month;
     final nextYear = year ?? _year;
 
+    final eligibleMonths = getEligibleMonths(
+      year: nextYear,
+      minAge: widget.minAge,
+      referenceDate: widget.referenceDate,
+    );
+    if (nextMonth != null && !eligibleMonths.any((m) => m.value == nextMonth)) {
+      nextMonth = eligibleMonths.last.value;
+    }
+
     if (nextDay != null && nextMonth != null) {
-      final maxDays = getDaysInMonth(nextMonth, year: nextYear);
+      final maxDays = getEligibleMaxDays(
+        month: nextMonth,
+        year: nextYear,
+        minAge: widget.minAge,
+        referenceDate: widget.referenceDate,
+      );
       if (nextDay > maxDays) {
         nextDay = maxDays;
       }
@@ -77,162 +109,16 @@ class _DateOfBirthPickerState extends State<DateOfBirthPicker> {
     }
   }
 
-  Future<void> _openYearPickerModal() async {
-    final years = getEligibleBirthYears(
-      minAge: widget.minAge,
-      maxAge: widget.maxAge,
-    );
-
-    final Map<int, List<int>> decades = {};
-    for (final y in years) {
-      final d = (y ~/ 10) * 10;
-      decades.putIfAbsent(d, () => <int>[]).add(y);
-    }
-    final decadeKeys = decades.keys.toList();
-    int activeDecade = _year != null
-        ? ((_year! ~/ 10) * 10)
-        : (decadeKeys.contains(1990) ? 1990 : decadeKeys.first);
-    if (!decades.containsKey(activeDecade)) {
-      activeDecade = decadeKeys.first;
-    }
-
-    final chosen = await showModalBottomSheet<int>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            final decadeYears = decades[activeDecade] ?? <int>[];
-            return SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: Colors.grey.shade300,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      widget.isTa
-                          ? 'பிறந்த ஆண்டைத் தேர்ந்தெடுக்கவும் (Select Birth Year)'
-                          : 'Select Birth Year',
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: KurumbarDesignSystem.primaryDark,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    // Quick Decade Selector Pills
-                    SizedBox(
-                      height: 38,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: decadeKeys.length,
-                        separatorBuilder: (_, _) => const SizedBox(width: 8),
-                        itemBuilder: (_, idx) {
-                          final dec = decadeKeys[idx];
-                          final isSelected = dec == activeDecade;
-                          return ChoiceChip(
-                            label: Text(
-                              '${dec}s',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.bold,
-                                color: isSelected
-                                    ? Colors.white
-                                    : KurumbarDesignSystem.primaryDark,
-                              ),
-                            ),
-                            selected: isSelected,
-                            selectedColor: KurumbarDesignSystem.primaryGreen,
-                            backgroundColor: KurumbarDesignSystem.background,
-                            onSelected: (_) =>
-                                setModalState(() => activeDecade = dec),
-                          );
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    // 4-column easy-tap Year Grid
-                    GridView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 4,
-                            mainAxisSpacing: 8,
-                            crossAxisSpacing: 8,
-                            childAspectRatio: 2.1,
-                          ),
-                      itemCount: decadeYears.length,
-                      itemBuilder: (_, idx) {
-                        final y = decadeYears[idx];
-                        final selected = y == _year;
-                        return InkWell(
-                          onTap: () => Navigator.of(ctx).pop(y),
-                          borderRadius: BorderRadius.circular(10),
-                          child: Container(
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: selected
-                                  ? KurumbarDesignSystem.primaryGreen
-                                  : KurumbarDesignSystem.primaryGreenLight,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: selected
-                                    ? KurumbarDesignSystem.primaryDark
-                                    : KurumbarDesignSystem.primaryGreen
-                                          .withValues(alpha: 0.25),
-                              ),
-                            ),
-                            child: Text(
-                              '$y',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w800,
-                                color: selected
-                                    ? Colors.white
-                                    : KurumbarDesignSystem.primaryDark,
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-
-    if (chosen != null) {
-      _updateParts(year: chosen);
-    }
-  }
-
   InputDecoration _dropdownDecor() {
     return InputDecoration(
       filled: true,
       fillColor: Colors.white,
       contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
       border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: KurumbarDesignSystem.border),
+      ),
+      enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
         borderSide: const BorderSide(color: KurumbarDesignSystem.border),
       ),
@@ -248,14 +134,47 @@ class _DateOfBirthPickerState extends State<DateOfBirthPicker> {
 
   @override
   Widget build(BuildContext context) {
-    final maxDays = getDaysInMonth(_month ?? 1, year: _year);
+    final eligibleYears = getEligibleBirthYears(
+      minAge: widget.minAge,
+      maxAge: widget.maxAge,
+      referenceDate: widget.referenceDate,
+    );
+    final selectedYearInList = _year != null && eligibleYears.contains(_year)
+        ? _year
+        : null;
+
+    final eligibleMonths = getEligibleMonths(
+      year: selectedYearInList,
+      minAge: widget.minAge,
+      referenceDate: widget.referenceDate,
+    );
+    final selectedMonthInList =
+        _month != null && eligibleMonths.any((m) => m.value == _month)
+        ? _month
+        : null;
+
+    final maxDays = getEligibleMaxDays(
+      month: selectedMonthInList ?? 1,
+      year: selectedYearInList,
+      minAge: widget.minAge,
+      referenceDate: widget.referenceDate,
+    );
+    final selectedDayInList = _day != null && _day! <= maxDays ? _day : null;
+
     final completeIso = (_day != null && _month != null && _year != null)
         ? buildIsoDate(_year!, _month!, _day!)
         : '';
     final age = completeIso.isNotEmpty
-        ? calculateAgeFromIso(completeIso)
+        ? calculateAgeFromIso(completeIso, referenceDate: widget.referenceDate)
         : null;
     final isUnderage = age != null && age < widget.minAge;
+
+    final defaultLabelTa = widget.minAge > 0
+        ? 'பிறந்த தேதி (${widget.minAge}+ வயது) *'
+        : 'தேதி (Date) *';
+    final defaultLabelEn = widget.minAge > 0
+        ? 'Date of Birth (${widget.minAge}+ yrs) *'
+        : 'Date (Year / Month / Day) *';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -271,8 +190,8 @@ class _DateOfBirthPickerState extends State<DateOfBirthPicker> {
             Expanded(
               child: Text(
                 widget.isTa
-                    ? 'பிறந்த தேதி (Date of Birth) *'
-                    : 'Date of Birth (Day / Month / Year) *',
+                    ? (widget.labelTa ?? defaultLabelTa)
+                    : (widget.labelEn ?? defaultLabelEn),
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
@@ -283,18 +202,77 @@ class _DateOfBirthPickerState extends State<DateOfBirthPicker> {
             ),
           ],
         ),
+        if ((widget.isTa && widget.helperTa != null) ||
+            (!widget.isTa && widget.helperEn != null)) ...[
+          const SizedBox(height: 3),
+          Text(
+            widget.isTa ? widget.helperTa! : widget.helperEn!,
+            style: const TextStyle(
+              fontSize: 11,
+              color: KurumbarDesignSystem.textSecondary,
+            ),
+          ),
+        ],
         const SizedBox(height: 8),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Day
+            // 1. Year
             Expanded(
-              flex: 3,
+              flex: 4,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    widget.isTa ? 'நாள்' : 'Day',
+                    widget.isTa ? 'ஆண்டு (Year)' : 'Year',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: KurumbarDesignSystem.primaryDark,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  DropdownButtonFormField<int>(
+                    key: ValueKey(
+                      'dob_year_${widget.minAge}_$selectedYearInList',
+                    ),
+                    initialValue: selectedYearInList,
+                    isExpanded: true,
+                    hint: Text(
+                      widget.isTa ? 'ஆண்டு' : 'YYYY',
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                    decoration: _dropdownDecor(),
+                    items: eligibleYears
+                        .map(
+                          (y) => DropdownMenuItem<int>(
+                            value: y,
+                            child: Text(
+                              '$y',
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (val) => _updateParts(year: val),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            // 2. Month
+            Expanded(
+              flex: 5,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    widget.isTa ? 'மாதம் (Month)' : 'Month',
                     style: const TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
@@ -303,10 +281,53 @@ class _DateOfBirthPickerState extends State<DateOfBirthPicker> {
                   ),
                   const SizedBox(height: 4),
                   DropdownButtonFormField<int>(
-                    key: ValueKey('dob_day_${maxDays}_$_day'),
-                    initialValue: (_day != null && _day! <= maxDays)
-                        ? _day
-                        : null,
+                    key: ValueKey(
+                      'dob_month_${eligibleMonths.length}_$selectedMonthInList',
+                    ),
+                    initialValue: selectedMonthInList,
+                    isExpanded: true,
+                    hint: Text(
+                      widget.isTa ? 'மாதம்' : 'Month',
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12.5),
+                    ),
+                    decoration: _dropdownDecor(),
+                    items: eligibleMonths
+                        .map(
+                          (m) => DropdownMenuItem<int>(
+                            value: m.value,
+                            child: Text(
+                              widget.isTa ? m.labelTa : m.labelEn,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 12.5),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (val) => _updateParts(month: val),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            // 3. Day
+            Expanded(
+              flex: 3,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    widget.isTa ? 'நாள் (Day)' : 'Day',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: KurumbarDesignSystem.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  DropdownButtonFormField<int>(
+                    key: ValueKey('dob_day_${maxDays}_$selectedDayInList'),
+                    initialValue: selectedDayInList,
                     isExpanded: true,
                     hint: Text(
                       widget.isTa ? 'நாள்' : 'DD',
@@ -326,111 +347,6 @@ class _DateOfBirthPickerState extends State<DateOfBirthPicker> {
                         ),
                     ],
                     onChanged: (val) => _updateParts(day: val),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            // Month
-            Expanded(
-              flex: 5,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    widget.isTa ? 'மாதம்' : 'Month',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: KurumbarDesignSystem.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  DropdownButtonFormField<int>(
-                    key: ValueKey('dob_month_$_month'),
-                    initialValue: _month,
-                    isExpanded: true,
-                    hint: Text(
-                      widget.isTa ? 'மாதம்' : 'Month',
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12.5),
-                    ),
-                    decoration: _dropdownDecor(),
-                    items: kDobMonths
-                        .map(
-                          (m) => DropdownMenuItem<int>(
-                            value: m.value,
-                            child: Text(
-                              widget.isTa ? m.labelTa : m.labelEn,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 12.5),
-                            ),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (val) => _updateParts(month: val),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            // Year (opens instant decade-tabbed Year Grid bottom sheet!)
-            Expanded(
-              flex: 4,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    widget.isTa ? 'ஆண்டு' : 'Year',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      color: KurumbarDesignSystem.primaryDark,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  InkWell(
-                    key: const Key('dob_year_button'),
-                    onTap: _openYearPickerModal,
-                    borderRadius: BorderRadius.circular(10),
-                    child: Container(
-                      height: 48,
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: _year != null
-                              ? KurumbarDesignSystem.primaryGreen
-                              : KurumbarDesignSystem.border,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              _year?.toString() ??
-                                  (widget.isTa ? 'ஆண்டு' : 'YYYY'),
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: _year != null
-                                    ? FontWeight.w800
-                                    : FontWeight.w500,
-                                color: _year != null
-                                    ? KurumbarDesignSystem.primaryDark
-                                    : KurumbarDesignSystem.textSecondary,
-                              ),
-                            ),
-                          ),
-                          const Icon(
-                            Icons.arrow_drop_down,
-                            size: 20,
-                            color: KurumbarDesignSystem.primaryGreen,
-                          ),
-                        ],
-                      ),
-                    ),
                   ),
                 ],
               ),
@@ -470,18 +386,33 @@ class _DateOfBirthPickerState extends State<DateOfBirthPicker> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  widget.isTa ? 'வயது: $age' : 'Age: $age yrs',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    color: isUnderage
-                        ? Colors.red.shade800
-                        : KurumbarDesignSystem.primaryGreen,
+                if (widget.showAgeBadge) ...[
+                  const SizedBox(width: 8),
+                  Text(
+                    widget.isTa ? 'வயது: $age' : 'Age: $age yrs',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: isUnderage
+                          ? Colors.red.shade800
+                          : KurumbarDesignSystem.primaryGreen,
+                    ),
                   ),
-                ),
+                ],
               ],
+            ),
+          ),
+        ],
+        if (isUnderage) ...[
+          const SizedBox(height: 6),
+          Text(
+            widget.isTa
+                ? 'குறைந்தது ${widget.minAge} வயது நிரம்பியிருக்க வேண்டும்'
+                : 'Must be at least ${widget.minAge} years old',
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: Colors.red.shade700,
             ),
           ),
         ],

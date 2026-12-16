@@ -12,23 +12,62 @@ void main() {
       expect(isLeapYear(1997), isFalse);
     });
 
-    test('getDaysInMonth returns exact day limits for leap and non-leap years', () {
-      expect(getDaysInMonth(2, year: 1996), equals(29));
-      expect(getDaysInMonth(2, year: 1997), equals(28));
-      expect(getDaysInMonth(4, year: 1997), equals(30));
-      expect(getDaysInMonth(1, year: 1997), equals(31));
-    });
+    test(
+      'getDaysInMonth returns exact day limits for leap and non-leap years',
+      () {
+        expect(getDaysInMonth(2, year: 1996), equals(29));
+        expect(getDaysInMonth(2, year: 1997), equals(28));
+        expect(getDaysInMonth(4, year: 1997), equals(30));
+        expect(getDaysInMonth(1, year: 1997), equals(31));
+      },
+    );
 
-    test('getEligibleBirthYears returns descending adult years', () {
-      final years = getEligibleBirthYears(
-        minAge: 18,
-        maxAge: 100,
-        referenceDate: DateTime(2026, 12, 5),
-      );
-      expect(years.first, equals(2008));
-      expect(years.last, equals(1926));
-      expect(years.length, equals(83));
-    });
+    test(
+      'getEligibleBirthYears returns descending adult years for 18+ and 21+',
+      () {
+        final ref = DateTime(2026, 12, 16);
+        final years18 = getEligibleBirthYears(
+          minAge: 18,
+          maxAge: 100,
+          referenceDate: ref,
+        );
+        expect(years18.first, equals(2008));
+        expect(years18.last, equals(1926));
+        expect(years18.length, equals(83));
+
+        final years21 = getEligibleBirthYears(
+          minAge: 21,
+          maxAge: 100,
+          referenceDate: ref,
+        );
+        expect(years21.first, equals(2005));
+      },
+    );
+
+    test(
+      'getEligibleMonths and getEligibleMaxDays enforce cutoff month/day',
+      () {
+        final ref = DateTime(2026, 6, 15);
+        final monthsCutoff = getEligibleMonths(
+          year: 2005,
+          minAge: 21,
+          referenceDate: ref,
+        );
+        expect(
+          monthsCutoff.map((m) => m.value).toList(),
+          equals([1, 2, 3, 4, 5, 6]),
+        );
+        expect(
+          getEligibleMaxDays(
+            month: 6,
+            year: 2005,
+            minAge: 21,
+            referenceDate: ref,
+          ),
+          equals(15),
+        );
+      },
+    );
 
     test('calculateAgeFromIso checks exact month and day boundaries', () {
       final ref = DateTime(2026, 12, 5);
@@ -43,11 +82,22 @@ void main() {
       expect(buildIsoDate(1997, 2, 31), equals('1997-02-28'));
       expect(formatDobDisplay('1998-08-14'), equals('14-Aug-1998'));
     });
+
+    test(
+      'isValidIndianMobile and maskPhoneNumber validate and mask properly',
+      () {
+        expect(isValidIndianMobile('9876543210'), isTrue);
+        expect(isValidIndianMobile('6000000000'), isTrue);
+        expect(isValidIndianMobile('1234567890'), isFalse);
+        expect(isValidIndianMobile('98765'), isFalse);
+        expect(maskPhoneNumber('9876543210'), equals('98765*****'));
+      },
+    );
   });
 
   group('DateOfBirthPicker widget tests', () {
     testWidgets(
-      'selects birth year via decade bottom sheet and clamps day cleanly on month/year change',
+      'selects Year -> Month -> Day and clamps day cleanly on month/year change',
       (WidgetTester tester) async {
         String latestIso = '';
 
@@ -59,6 +109,7 @@ void main() {
                 child: DateOfBirthPicker(
                   value: latestIso,
                   isTa: false,
+                  referenceDate: DateTime(2026, 12, 16),
                   onChanged: (iso) => latestIso = iso,
                 ),
               ),
@@ -66,45 +117,51 @@ void main() {
           ),
         );
 
-        // Open Year picker bottom sheet and pick 1996 from 1990s decade
-        await tester.tap(find.byKey(const Key('dob_year_button')));
+        // 1. Pick Year = 1996 (first dropdown: Year -> Month -> Day)
+        await tester.tap(find.byType(DropdownButtonFormField<int>).at(0));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('1990s'));
+        await tester.scrollUntilVisible(
+          find.text('1996'),
+          250,
+          scrollable: find.byType(Scrollable).last,
+        );
+        await tester.tap(find.text('1996').last);
         await tester.pumpAndSettle();
-        await tester.tap(find.text('1996'));
-        await tester.pumpAndSettle();
-        expect(find.text('1996'), findsOneWidget);
 
-        // Pick Day = 31 (scroll inside dropdown menu list to 31)
-        await tester.tap(find.byType(DropdownButtonFormField<int>).first);
+        // 2. Pick Month = 01 - Jan (second dropdown)
+        await tester.tap(find.byType(DropdownButtonFormField<int>).at(1));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('01 - Jan').last);
+        await tester.pumpAndSettle();
+
+        // 3. Pick Day = 31 (third dropdown) -> emits 1996-01-31
+        await tester.tap(find.byType(DropdownButtonFormField<int>).at(2));
         await tester.pumpAndSettle();
         await tester.scrollUntilVisible(
           find.text('31'),
-          200,
+          250,
           scrollable: find.byType(Scrollable).last,
         );
         await tester.tap(find.text('31').last);
         await tester.pumpAndSettle();
 
-        // Pick Month = 01 - Jan -> emits 1996-01-31
-        await tester.tap(find.byType(DropdownButtonFormField<int>).last);
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('01 - Jan').last);
-        await tester.pumpAndSettle();
         expect(latestIso, equals('1996-01-31'));
         expect(find.textContaining('31-Jan-1996'), findsOneWidget);
 
         // Switch Month to 02 - Feb (1996 leap year) -> clamps cleanly to 29
-        await tester.tap(find.byType(DropdownButtonFormField<int>).last);
+        await tester.tap(find.byType(DropdownButtonFormField<int>).at(1));
         await tester.pumpAndSettle();
         await tester.tap(find.text('02 - Feb').last);
         await tester.pumpAndSettle();
         expect(latestIso, equals('1996-02-29'));
 
         // Switch Year to 1997 (non-leap year) -> clamps cleanly to 28
-        await tester.tap(find.byKey(const Key('dob_year_button')));
+        await tester.tap(find.byType(DropdownButtonFormField<int>).at(0));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('1997'));
+        await tester.drag(find.byType(Scrollable).last, const Offset(0, 120));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('1997').last);
+        await tester.tap(find.text('1997').last);
         await tester.pumpAndSettle();
         expect(latestIso, equals('1997-02-28'));
         expect(find.textContaining('28-Feb-1997'), findsOneWidget);

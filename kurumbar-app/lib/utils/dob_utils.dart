@@ -13,18 +13,78 @@ class DobMonthOption {
 }
 
 const List<DobMonthOption> kDobMonths = [
-  DobMonthOption(value: 1, labelTa: '01 - ஜனவரி', labelEn: '01 - Jan', shortEn: 'Jan'),
-  DobMonthOption(value: 2, labelTa: '02 - பிப்ரவரி', labelEn: '02 - Feb', shortEn: 'Feb'),
-  DobMonthOption(value: 3, labelTa: '03 - மார்ச்', labelEn: '03 - Mar', shortEn: 'Mar'),
-  DobMonthOption(value: 4, labelTa: '04 - ஏப்ரல்', labelEn: '04 - Apr', shortEn: 'Apr'),
-  DobMonthOption(value: 5, labelTa: '05 - மே', labelEn: '05 - May', shortEn: 'May'),
-  DobMonthOption(value: 6, labelTa: '06 - ஜூன்', labelEn: '06 - Jun', shortEn: 'Jun'),
-  DobMonthOption(value: 7, labelTa: '07 - ஜூலை', labelEn: '07 - Jul', shortEn: 'Jul'),
-  DobMonthOption(value: 8, labelTa: '08 - ஆகஸ்ட்', labelEn: '08 - Aug', shortEn: 'Aug'),
-  DobMonthOption(value: 9, labelTa: '09 - செப்டம்பர்', labelEn: '09 - Sep', shortEn: 'Sep'),
-  DobMonthOption(value: 10, labelTa: '10 - அக்டோபர்', labelEn: '10 - Oct', shortEn: 'Oct'),
-  DobMonthOption(value: 11, labelTa: '11 - நவம்பர்', labelEn: '11 - Nov', shortEn: 'Nov'),
-  DobMonthOption(value: 12, labelTa: '12 - டிசம்பர்', labelEn: '12 - Dec', shortEn: 'Dec'),
+  DobMonthOption(
+    value: 1,
+    labelTa: '01 - ஜனவரி',
+    labelEn: '01 - Jan',
+    shortEn: 'Jan',
+  ),
+  DobMonthOption(
+    value: 2,
+    labelTa: '02 - பிப்ரவரி',
+    labelEn: '02 - Feb',
+    shortEn: 'Feb',
+  ),
+  DobMonthOption(
+    value: 3,
+    labelTa: '03 - மார்ச்',
+    labelEn: '03 - Mar',
+    shortEn: 'Mar',
+  ),
+  DobMonthOption(
+    value: 4,
+    labelTa: '04 - ஏப்ரல்',
+    labelEn: '04 - Apr',
+    shortEn: 'Apr',
+  ),
+  DobMonthOption(
+    value: 5,
+    labelTa: '05 - மே',
+    labelEn: '05 - May',
+    shortEn: 'May',
+  ),
+  DobMonthOption(
+    value: 6,
+    labelTa: '06 - ஜூன்',
+    labelEn: '06 - Jun',
+    shortEn: 'Jun',
+  ),
+  DobMonthOption(
+    value: 7,
+    labelTa: '07 - ஜூலை',
+    labelEn: '07 - Jul',
+    shortEn: 'Jul',
+  ),
+  DobMonthOption(
+    value: 8,
+    labelTa: '08 - ஆகஸ்ட்',
+    labelEn: '08 - Aug',
+    shortEn: 'Aug',
+  ),
+  DobMonthOption(
+    value: 9,
+    labelTa: '09 - செப்டம்பர்',
+    labelEn: '09 - Sep',
+    shortEn: 'Sep',
+  ),
+  DobMonthOption(
+    value: 10,
+    labelTa: '10 - அக்டோபர்',
+    labelEn: '10 - Oct',
+    shortEn: 'Oct',
+  ),
+  DobMonthOption(
+    value: 11,
+    labelTa: '11 - நவம்பர்',
+    labelEn: '11 - Nov',
+    shortEn: 'Nov',
+  ),
+  DobMonthOption(
+    value: 12,
+    labelTa: '12 - டிசம்பர்',
+    labelEn: '12 - Dec',
+    shortEn: 'Dec',
+  ),
 ];
 
 class ParsedIsoDate {
@@ -107,4 +167,42 @@ String formatDobDisplay(String isoDate) {
   final monthInfo = kDobMonths[parsed.month - 1];
   final dayStr = parsed.day.toString().padLeft(2, '0');
   return '$dayStr-${monthInfo.shortEn}-${parsed.year}';
+}
+
+List<DobMonthOption> getEligibleMonths({
+  int? year,
+  int minAge = 18,
+  DateTime? referenceDate,
+}) {
+  final ref = referenceDate ?? DateTime.now();
+  final cutoffYear = ref.year - minAge;
+  if (year != null && year == cutoffYear) {
+    return kDobMonths.where((m) => m.value <= ref.month).toList();
+  }
+  return kDobMonths;
+}
+
+int getEligibleMaxDays({
+  required int month,
+  int? year,
+  int minAge = 18,
+  DateTime? referenceDate,
+}) {
+  final maxDays = getDaysInMonth(month, year: year);
+  final ref = referenceDate ?? DateTime.now();
+  final cutoffYear = ref.year - minAge;
+  if (year != null && year == cutoffYear && month == ref.month) {
+    return ref.day < maxDays ? ref.day : maxDays;
+  }
+  return maxDays;
+}
+
+bool isValidIndianMobile(String rawPhone) {
+  return RegExp(r'^[6-9]\d{9}$').hasMatch(rawPhone.trim());
+}
+
+String maskPhoneNumber(String rawPhone) {
+  final digits = rawPhone.replaceAll(RegExp(r'\D'), '');
+  if (digits.length < 6) return '**********';
+  return '${digits.substring(0, 5)}*****';
 }

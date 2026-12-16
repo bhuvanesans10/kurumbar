@@ -4,6 +4,7 @@ import 'package:kurumbar/backend/providers/app_locale_provider.dart';
 import 'package:kurumbar/backend/api/protected_routes_api_service.dart';
 import 'package:kurumbar/utils/design_system.dart';
 import 'package:kurumbar/utils/image_resolver.dart';
+import 'package:kurumbar/widgets/matrimony_registration_sheet.dart';
 
 class MatrimonyPage extends StatefulWidget {
   const MatrimonyPage({super.key});
@@ -87,9 +88,14 @@ class _MatrimonyPageState extends State<MatrimonyPage> {
 
           for (final item in items) {
             if (item is! Map<String, dynamic>) continue;
+            final nameTa = (item['nameTa'] ?? '').toString().trim();
+            final nameEn = (item['nameEn'] ?? '').toString().trim();
+            final displayName = nameEn.isEmpty || nameTa == nameEn
+                ? (nameTa.isNotEmpty ? nameTa : nameEn)
+                : '$nameTa ($nameEn)';
             final mapped = {
               'id': item['profileId'] ?? item['id'] ?? '',
-              'name': '${item['nameTa']} (${item['nameEn']})',
+              'name': displayName,
               'age': item['age'] ?? 25,
               'height': item['height'] ?? "5'7\"",
               'education': item['education'] ?? '',
@@ -97,6 +103,9 @@ class _MatrimonyPageState extends State<MatrimonyPage> {
               'kulam': item['kulam'] ?? '',
               'district': item['district'] ?? '',
               'salary': item['income'] ?? '',
+              'raasi': item['raasi'] ?? '',
+              'nakshatram': item['nakshatram'] ?? '',
+              'hasHoroscope': item['hasHoroscope'] == true,
               'image': resolveCommunityImagePath(
                 item['photoUrl']?.toString(),
                 fallbackAsset: item['gender'] == 'FEMALE'
@@ -126,6 +135,36 @@ class _MatrimonyPageState extends State<MatrimonyPage> {
     }
   }
 
+  Future<void> _openRegistrationSheet(bool isTa) async {
+    final created = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => MatrimonyRegistrationSheet(isTa: isTa),
+    );
+    if (created == null || !mounted) return;
+    setState(() {
+      if (created['kulam'] != null &&
+          created['image']?.toString().contains('bride') == true) {
+        _brides = [created, ..._brides];
+        _selectedTab = 1;
+      } else {
+        _grooms = [created, ..._grooms];
+        _selectedTab = 0;
+      }
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          isTa
+              ? 'வரன் & ஜாதகம் பதிவு செய்யப்பட்டது (சரிபார்ப்பில்)'
+              : 'Matrimony profile & Jathagam submitted (Pending Approval)',
+        ),
+        backgroundColor: KurumbarDesignSystem.primaryGreen,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isTa = context.watch<AppLocaleProvider>().locale.languageCode == 'ta';
@@ -142,6 +181,25 @@ class _MatrimonyPageState extends State<MatrimonyPage> {
             color: KurumbarDesignSystem.primaryDark,
           ),
         ),
+        actions: [
+          TextButton.icon(
+            key: const Key('matrimony_register_appbar_btn'),
+            onPressed: () => _openRegistrationSheet(isTa),
+            icon: const Icon(Icons.add_circle_outline, size: 18),
+            label: Text(
+              isTa ? 'பதிவு செய்க' : 'Register',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        key: const Key('matrimony_register_fab'),
+        onPressed: () => _openRegistrationSheet(isTa),
+        backgroundColor: KurumbarDesignSystem.primaryGreen,
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.person_add_alt_1),
+        label: Text(isTa ? 'வரன் & ஜாதகம் பதிவு' : 'Register Profile'),
       ),
       body: Column(
         children: [
@@ -316,6 +374,20 @@ class _MatrimonyPageState extends State<MatrimonyPage> {
                                     color: KurumbarDesignSystem.primaryGreen,
                                   ),
                                 ),
+                                if ((p['raasi'] ?? '').toString().isNotEmpty ||
+                                    (p['nakshatram'] ?? '')
+                                        .toString()
+                                        .isNotEmpty) ...[
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    '${p['raasi'] ?? ''} • ${p['nakshatram'] ?? ''}',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: KurumbarDesignSystem.textSecondary,
+                                    ),
+                                  ),
+                                ],
                               ],
                             ),
                           ),

@@ -24,8 +24,7 @@ class RegistrationPage extends StatefulWidget {
 
 class _RegistrationPageState extends State<RegistrationPage> {
   int _step = 0; // 0 = Personal, 1 = Roots, 2 = Contact
-  final _nameTaCtrl = TextEditingController();
-  final _nameEnCtrl = TextEditingController();
+  final _nameCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
   final _otpCtrl = TextEditingController();
   final _addressCtrl = TextEditingController();
@@ -109,8 +108,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
   @override
   void dispose() {
     _resendTimer?.cancel();
-    _nameTaCtrl.dispose();
-    _nameEnCtrl.dispose();
+    _nameCtrl.dispose();
     _phoneCtrl.dispose();
     _otpCtrl.dispose();
     _addressCtrl.dispose();
@@ -250,28 +248,20 @@ class _RegistrationPageState extends State<RegistrationPage> {
 
   bool _validateStep(int step, bool isTa) {
     if (step == 0) {
-      if (_nameTaCtrl.text.trim().length < 2) {
+      if (_nameCtrl.text.trim().length < 2) {
         _showError(
           isTa
-              ? 'உங்கள் பெயரை தமிழில் சரியாக உள்ளிடவும் (குறைந்தது 2 எழுத்துகள்)'
-              : 'Please enter your Tamil name (minimum 2 characters)',
-        );
-        return false;
-      }
-      if (_nameEnCtrl.text.trim().length < 2) {
-        _showError(
-          isTa
-              ? 'உங்கள் பெயரை ஆங்கிலத்தில் உள்ளிடவும் (குறைந்தது 2 எழுத்துகள்)'
-              : 'Please enter your English name (minimum 2 characters)',
+              ? 'உங்கள் பெயரை சரியாக உள்ளிடவும் (தமிழ் அல்லது ஆங்கிலம், குறைந்தது 2 எழுத்துகள்)'
+              : 'Please enter your full name in Tamil or English (minimum 2 characters)',
         );
         return false;
       }
       final phone = _phoneCtrl.text.trim();
-      if (!RegExp(r'^[6-9]\d{9}$').hasMatch(phone)) {
+      if (!isValidIndianMobile(phone)) {
         _showError(
           isTa
-              ? 'சரியான 10 இலக்க இந்திய கைபேசி எண்ணை உள்ளிடவும் (எ.கா: 9876543210)'
-              : 'Please enter a valid 10-digit Indian mobile number',
+              ? 'சரியான 10 இலக்க இந்திய கைபேசி எண்ணை உள்ளிடவும் (6, 7, 8, 9 இல் துவங்க வேண்டும்)'
+              : 'Please enter a valid 10-digit Indian mobile number (starting with 6-9)',
         );
         return false;
       }
@@ -286,17 +276,22 @@ class _RegistrationPageState extends State<RegistrationPage> {
       if (_selectedDob.isEmpty) {
         _showError(
           isTa
-              ? 'பிறந்த நாள், மாதம் மற்றும் ஆண்டை முழுமையாகத் தேர்ந்தெடுக்கவும்'
-              : 'Please select complete Date of Birth (Day, Month, and Year)',
+              ? 'பிறந்த ஆண்டு, மாதம் மற்றும் நாளை முழுமையாகத் தேர்ந்தெடுக்கவும்'
+              : 'Please select complete Date of Birth (Year, Month, and Day)',
         );
         return false;
       }
+      final requiredMinAge = _selectedGender == 'MALE' ? 21 : 18;
       final exactAge = calculateAgeFromIso(_selectedDob);
-      if (exactAge == null || exactAge < 18) {
+      if (exactAge == null || exactAge < requiredMinAge) {
         _showError(
           isTa
-              ? 'உறுப்பினர் வயது குறைந்தது 18 அல்லது அதற்கு மேல் இருக்க வேண்டும்'
-              : 'Member age must be 18 years or older',
+              ? (_selectedGender == 'MALE'
+                    ? 'ஆண்களுக்கு குறைந்தது 21 வயது நிரம்பியிருக்க வேண்டும்'
+                    : 'பெண்களுக்கு குறைந்தது 18 வயது நிரம்பியிருக்க வேண்டும்')
+              : (_selectedGender == 'MALE'
+                    ? 'Men must be at least 21 years old'
+                    : 'Women must be at least 18 years old'),
         );
         return false;
       }
@@ -366,8 +361,8 @@ class _RegistrationPageState extends State<RegistrationPage> {
             ? {'X-Otp-Verification-Token': _verificationToken!}
             : null,
         body: {
-          'nameTa': _nameTaCtrl.text.trim(),
-          'nameEn': _nameEnCtrl.text.trim(),
+          'nameTa': _nameCtrl.text.trim(),
+          'nameEn': _nameCtrl.text.trim(),
           'mobile': _phoneCtrl.text.trim(),
           'gender': _selectedGender,
           if (_selectedDob.isNotEmpty) 'dob': _selectedDob,
@@ -455,10 +450,19 @@ class _RegistrationPageState extends State<RegistrationPage> {
 
             // Form Content based on Step
             if (_step == 0) ...[
-              _buildField('பெயர் (தமிழ்)', _nameTaCtrl, 'எ.கா: கே. செந்தில்குமார்'),
-              _buildField('Name (English)', _nameEnCtrl, 'e.g: K. Senthilkumar'),
+              _buildField(
+                isTa
+                    ? 'பெயர் (தமிழ் அல்லது ஆங்கிலம்) *'
+                    : 'Full Name (Tamil or English) *',
+                _nameCtrl,
+                isTa
+                    ? 'எ.கா: கே. செந்தில்குமார் / K. Senthilkumar'
+                    : 'e.g: K. Senthilkumar',
+              ),
               Text(
-                isTa ? 'தொலைபேசி எண் & OTP சரிபார்ப்பு' : 'Mobile Number & OTP Verification',
+                isTa
+                    ? 'தொலைபேசி எண் & OTP சரிபார்ப்பு'
+                    : 'Mobile Number & OTP Verification',
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 13,
@@ -488,10 +492,8 @@ class _RegistrationPageState extends State<RegistrationPage> {
                           });
                         }
                       },
-                      decoration: _inputDecor(hint: '9876543210').copyWith(
-                        counterText: '',
-                        prefixText: '+91 ',
-                      ),
+                      decoration: _inputDecor(hint: '9876543210')
+                          .copyWith(counterText: '', prefixText: '+91 '),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -641,9 +643,8 @@ class _RegistrationPageState extends State<RegistrationPage> {
                                 fontWeight: FontWeight.bold,
                                 letterSpacing: 4,
                               ),
-                              decoration: _inputDecor(
-                                hint: '6-digit OTP',
-                              ).copyWith(counterText: ''),
+                              decoration: _inputDecor(hint: '6-digit OTP')
+                                  .copyWith(counterText: ''),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -722,6 +723,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
               DateOfBirthPicker(
                 value: _selectedDob,
                 isTa: isTa,
+                minAge: _selectedGender == 'MALE' ? 21 : 18,
                 onChanged: (iso) => setState(() => _selectedDob = iso),
               ),
               const SizedBox(height: 16),
@@ -983,7 +985,9 @@ class _RegistrationPageState extends State<RegistrationPage> {
                           )
                         : Text(
                             _step == 2
-                                ? (isTa ? 'பதிவை முடிக்க' : 'Complete & Generate ID')
+                                ? (isTa
+                                      ? 'பதிவை முடிக்க'
+                                      : 'Complete & Generate ID')
                                 : (isTa ? 'அடுத்த படி' : 'Next Step'),
                             style: const TextStyle(
                               fontWeight: FontWeight.bold,
