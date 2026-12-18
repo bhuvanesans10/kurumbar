@@ -32,8 +32,7 @@ interface MemberRegistrationProps {
 }
 
 interface MemberFormState {
-  nameEn: string;
-  nameTa: string;
+  name: string;
   mobile: string;
   gender: "MALE" | "FEMALE";
   dob: string;
@@ -58,8 +57,7 @@ interface MemberFormState {
 }
 
 const INITIAL_FORM_DATA: MemberFormState = {
-  nameEn: "",
-  nameTa: "",
+  name: "",
   mobile: "",
   gender: "MALE",
   dob: "",
@@ -352,15 +350,10 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
     const nextErrors: Record<string, string> = {};
 
     if (currentStep === 1) {
-      if (!formData.nameEn.trim() || formData.nameEn.trim().length < 2) {
-        nextErrors.nameEn = isTa
-          ? "ஆங்கிலத்தில் சரியான பெயரை உள்ளிடவும் (குறைந்தது 2 எழுத்துக்கள்)"
-          : "Please enter a valid English name (min 2 characters)";
-      }
-      if (!formData.nameTa.trim() || formData.nameTa.trim().length < 2) {
-        nextErrors.nameTa = isTa
-          ? "தமிழில் சரியான பெயரை உள்ளிடவும் (குறைந்தது 2 எழுத்துக்கள்)"
-          : "Please enter a valid Tamil name (min 2 characters)";
+      if (!formData.name.trim() || formData.name.trim().length < 2) {
+        nextErrors.name = isTa
+          ? "சரியான பெயரை உள்ளிடவும் (தமிழ் அல்லது ஆங்கிலம், குறைந்தது 2 எழுத்துக்கள்)"
+          : "Please enter a valid name (min 2 characters)";
       }
       const mobileRegex = /^[6-9]\d{9}$/;
       if (!mobileRegex.test(formData.mobile.trim())) {
@@ -374,14 +367,19 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
       }
       if (!formData.dob) {
         nextErrors.dob = isTa
-          ? "பிறந்த நாள், மாதம் மற்றும் ஆண்டை முழுமையாகத் தேர்ந்தெடுக்கவும்"
-          : "Please select complete Date of Birth (Day, Month, and Year)";
+          ? "பிறந்த ஆண்டு, மாதம் மற்றும் நாளை முழுமையாகத் தேர்ந்தெடுக்கவும்"
+          : "Please select complete Date of Birth (Year, Month, and Day)";
       } else {
+        const minAge = formData.gender === "MALE" ? 21 : 18;
         const exactAge = calculateAgeFromIso(formData.dob);
-        if (exactAge === null || exactAge < 18) {
+        if (exactAge === null || exactAge < minAge) {
           nextErrors.dob = isTa
-            ? "உறுப்பினர் வயது குறைந்தது 18 அல்லது அதற்கு மேல் இருக்க வேண்டும்"
-            : "Member age must be 18 years or older";
+            ? (formData.gender === "MALE"
+                ? "ஆண்களுக்கு குறைந்தது 21 வயது நிரம்பியிருக்க வேண்டும்"
+                : "பெண்களுக்கு குறைந்தது 18 வயது நிரம்பியிருக்க வேண்டும்")
+            : (formData.gender === "MALE"
+                ? "Men must be at least 21 years old"
+                : "Women must be at least 18 years old");
         }
       }
       if (!formData.bloodGroup) {
@@ -556,8 +554,8 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
             : {}),
         },
         body: JSON.stringify({
-          nameTa: formData.nameTa.trim(),
-          nameEn: formData.nameEn.trim(),
+          nameTa: formData.name.trim(),
+          nameEn: formData.name.trim(),
           mobile: formData.mobile.trim(),
           gender: formData.gender,
           dob: formData.dob.trim() || undefined,
@@ -714,8 +712,7 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
       <img class="photo" src="${escapeHtml(photoSrc)}" alt="Photo" />
       <div class="meta">
         <span class="label">பெயர் (Name)</span>
-        <strong style="font-size:13px;">${escapeHtml(formData.nameTa)}</strong><br/>
-        <span>${escapeHtml(formData.nameEn)}</span>
+        <strong style="font-size:13px;">${escapeHtml(formData.name)}</strong>
         <span class="label" style="margin-top:4px;">தந்தை / கணவர் (Father/Spouse)</span>
         <strong>${escapeHtml(formData.fatherName)}</strong>
         <span class="label" style="margin-top:4px;">DOB / Blood</span>
@@ -833,40 +830,20 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <div>
                   <label className="block text-xs font-bold text-[#1E293B] uppercase mb-1.5">
-                    பெயர் (ஆங்கிலத்தில் - Name in English) *
+                    {isTa ? "பெயர் (தமிழ் அல்லது ஆங்கிலம்) *" : "Full Name (Tamil or English) *"}
                   </label>
                   <input
                     type="text"
-                    value={formData.nameEn}
-                    onChange={(e) => updateField("nameEn", e.target.value)}
+                    value={formData.name}
+                    onChange={(e) => updateField("name", e.target.value)}
                     className={`w-full px-4 py-2.5 rounded-xl border outline-hidden font-medium text-sm ${
-                      errors.nameEn ? "border-red-500 bg-red-50/30" : "border-[#E2E8F0] focus:border-[#15803D]"
+                      errors.name ? "border-red-500 bg-red-50/30" : "border-[#E2E8F0] focus:border-[#15803D]"
                     }`}
-                    placeholder="e.g. K. Senthilkumar"
+                    placeholder={isTa ? "எ.கா. கே. செந்தில்குமார் / K. Senthilkumar" : "e.g. K. Senthilkumar"}
                   />
-                  {errors.nameEn && (
+                  {errors.name && (
                     <p className="text-[11px] font-bold text-red-600 mt-1 flex items-center gap-1">
-                      <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {errors.nameEn}
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-[#1E293B] uppercase mb-1.5">
-                    பெயர் (தமிழில் - Name in Tamil) *
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.nameTa}
-                    onChange={(e) => updateField("nameTa", e.target.value)}
-                    className={`w-full px-4 py-2.5 rounded-xl border outline-hidden font-medium text-sm ${
-                      errors.nameTa ? "border-red-500 bg-red-50/30" : "border-[#E2E8F0] focus:border-[#15803D]"
-                    }`}
-                    placeholder="எ.கா. கே. செந்தில்குமார்"
-                  />
-                  {errors.nameTa && (
-                    <p className="text-[11px] font-bold text-red-600 mt-1 flex items-center gap-1">
-                      <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {errors.nameTa}
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {errors.name}
                     </p>
                   )}
                 </div>
@@ -1086,6 +1063,7 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
                   onChange={(iso) => updateField("dob", iso)}
                   lang={lang}
                   error={errors.dob}
+                  minAge={formData.gender === "MALE" ? 21 : 18}
                 />
 
                 <div>
@@ -1618,8 +1596,7 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
                         <div className="col-span-8 space-y-1 text-xs">
                           <div>
                             <span className="text-white/60 text-[10px] block">பெயர் (Name)</span>
-                            <span className="font-bold text-white text-sm">{formData.nameTa}</span>
-                            <span className="text-white/80 text-[11px] block">{formData.nameEn}</span>
+                            <span className="font-bold text-white text-sm">{formData.name}</span>
                           </div>
                           <div>
                             <span className="text-white/60 text-[10px] block">

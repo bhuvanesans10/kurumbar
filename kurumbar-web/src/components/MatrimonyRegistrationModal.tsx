@@ -44,6 +44,7 @@ interface FormState {
   gender: MatrimonyGenderType;
   dob: string;
   birthTime: string;
+  birthPeriod: "AM" | "PM";
   height: string;
   kulam: string;
   kuladeivam: string;
@@ -65,6 +66,12 @@ interface FormState {
   lagnam: string;
   dosham: string;
   expectations: string;
+}
+
+function formatBirthTimeInput(raw: string): string {
+  const digits = raw.replace(/\D/g, "").slice(0, 4);
+  if (digits.length <= 2) return digits;
+  return `${digits.slice(0, 2)}:${digits.slice(2)}`;
 }
 
 function getTodayIso(): string {
@@ -94,6 +101,7 @@ export default function MatrimonyRegistrationModal({
     gender: "MALE",
     dob: "",
     birthTime: "",
+    birthPeriod: "AM",
     height: "",
     kulam: "",
     kuladeivam: "",
@@ -249,6 +257,15 @@ export default function MatrimonyRegistrationModal({
         : "Select district";
     }
 
+    if (
+      form.birthTime.trim() &&
+      !/^(0[1-9]|1[0-2]):[0-5]\d$/.test(form.birthTime.trim())
+    ) {
+      nextErrors.birthTime = isTa
+        ? "சரியான 4 இலக்க பிறந்த நேரத்தை உள்ளிடவும் (எ.கா: 01:35)"
+        : "Enter a valid 4-digit birth time (HH:MM, 01:00–12:59)";
+    }
+
     const cleanDigits = form.contactPhone.replace(/\D/g, "");
     if (!/^[6-9]\d{9}$/.test(cleanDigits)) {
       nextErrors.contactPhone = isTa
@@ -303,7 +320,9 @@ export default function MatrimonyRegistrationModal({
       gender: form.gender,
       age: ageNum,
       dob: formattedDob,
-      birthTime: form.birthTime.trim() || undefined,
+      birthTime: form.birthTime.trim()
+        ? `${form.birthTime.trim()} ${form.birthPeriod}`
+        : undefined,
       height: form.height.trim() || undefined,
       education: form.education.trim(),
       profession: form.profession.trim(),
@@ -553,13 +572,45 @@ export default function MatrimonyRegistrationModal({
                   <label className="block font-bold text-[#1E293B] mb-1">
                     {isTa ? "பிறந்த நேரம் (Birth Time)" : "Birth Time"}
                   </label>
-                  <input
-                    type="text"
-                    value={form.birthTime}
-                    onChange={(e) => updateField("birthTime", e.target.value)}
-                    placeholder="01:35 AM"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#CBD5E1] focus:border-[#15803D] text-sm font-medium outline-hidden"
-                  />
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={5}
+                      value={form.birthTime}
+                      onChange={(e) =>
+                        updateField(
+                          "birthTime",
+                          formatBirthTimeInput(e.target.value),
+                        )
+                      }
+                      placeholder="01:35"
+                      className={`flex-1 px-3.5 py-2.5 rounded-xl border text-sm font-medium outline-hidden ${
+                        errors.birthTime
+                          ? "border-red-500 bg-red-50/40"
+                          : "border-[#CBD5E1] focus:border-[#15803D]"
+                      }`}
+                    />
+                    <select
+                      aria-label="Birth Time AM/PM"
+                      value={form.birthPeriod}
+                      onChange={(e) =>
+                        updateField(
+                          "birthPeriod",
+                          e.target.value === "PM" ? "PM" : "AM",
+                        )
+                      }
+                      className="px-3 py-2.5 rounded-xl border border-[#CBD5E1] focus:border-[#15803D] bg-white text-sm font-bold outline-hidden"
+                    >
+                      <option value="AM">AM</option>
+                      <option value="PM">PM</option>
+                    </select>
+                  </div>
+                  {errors.birthTime && (
+                    <p className="text-[11px] font-bold text-red-600 mt-1 flex items-center gap-1">
+                      <AlertCircle className="w-3.5 h-3.5" /> {errors.birthTime}
+                    </p>
+                  )}
                 </div>
 
                 {/* Clear Year/Month/Day DOB Picker enforcing 21+ Male / 18+ Female */}
