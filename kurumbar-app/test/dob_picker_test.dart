@@ -93,6 +93,17 @@ void main() {
         expect(maskPhoneNumber('9876543210'), equals('98765*****'));
       },
     );
+
+    test('formatBirthTimeDigits and isValidBirthTime12h format 4 digits with colon', () {
+      expect(formatBirthTimeDigits('01'), equals('01'));
+      expect(formatBirthTimeDigits('0135'), equals('01:35'));
+      expect(formatBirthTimeDigits('01:3599'), equals('01:35'));
+      expect(isValidBirthTime12h('01:35'), isTrue);
+      expect(isValidBirthTime12h('12:59'), isTrue);
+      expect(isValidBirthTime12h('13:00'), isFalse);
+      expect(isValidBirthTime12h('01:60'), isFalse);
+      expect(isValidBirthTime12h('01:3'), isFalse);
+    });
   });
 
   group('DateOfBirthPicker widget tests', () {

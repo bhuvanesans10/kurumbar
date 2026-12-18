@@ -101,6 +101,7 @@ class _MatrimonyRegistrationSheetState
   String? _errorText;
 
   final _nameCtrl = TextEditingController();
+  final _birthTimeCtrl = TextEditingController();
   final _educationCtrl = TextEditingController();
   final _professionCtrl = TextEditingController();
   final _placeCtrl = TextEditingController();
@@ -108,6 +109,7 @@ class _MatrimonyRegistrationSheetState
 
   String _gender = 'MALE';
   String _dob = '';
+  String _birthPeriod = 'AM';
   String _kulam = kAllKurumbarKulamOptions.first;
   String _district = 'கோயம்புத்தூர் (Coimbatore)';
   String _height = "5'7\"";
@@ -146,6 +148,7 @@ class _MatrimonyRegistrationSheetState
   @override
   void dispose() {
     _nameCtrl.dispose();
+    _birthTimeCtrl.dispose();
     _educationCtrl.dispose();
     _professionCtrl.dispose();
     _placeCtrl.dispose();
@@ -202,6 +205,15 @@ class _MatrimonyRegistrationSheetState
         _errorText = isTa
             ? 'ஊர் / இடத்தை உள்ளிடவும்'
             : 'Please enter place / city';
+      });
+      return false;
+    }
+    if (_birthTimeCtrl.text.trim().isNotEmpty &&
+        !isValidBirthTime12h(_birthTimeCtrl.text)) {
+      setState(() {
+        _errorText = isTa
+            ? 'சரியான 4 இலக்க பிறந்த நேரத்தை உள்ளிடவும் (எ.கா: 01:35)'
+            : 'Enter a valid 4-digit birth time (HH:MM, 01:00-12:59)';
       });
       return false;
     }
@@ -338,6 +350,8 @@ class _MatrimonyRegistrationSheetState
       'nameEn': cleanName,
       'gender': _gender,
       'dob': _dob,
+      if (_birthTimeCtrl.text.trim().isNotEmpty)
+        'birthTime': '${_birthTimeCtrl.text.trim()} $_birthPeriod',
       'age': computedAge,
       'height': _height,
       'kulam': _kulam.split('(')[0].trim(),
@@ -667,6 +681,44 @@ class _MatrimonyRegistrationSheetState
               ? 'Date of Birth (Men 21+ yrs) *'
               : 'Date of Birth (Women 18+ yrs) *',
           onChanged: (iso) => setState(() => _dob = iso),
+        ),
+        const SizedBox(height: 14),
+
+        _fieldLabel(isTa ? 'பிறந்த நேரம் (Birth Time)' : 'Birth Time (HH:MM)'),
+        Row(
+          children: [
+            Expanded(
+              flex: 2,
+              child: TextField(
+                key: const Key('matrimony_birth_time_field'),
+                controller: _birthTimeCtrl,
+                keyboardType: TextInputType.number,
+                inputFormatters: [
+                  TextInputFormatter.withFunction((oldValue, newValue) {
+                    final formatted = formatBirthTimeDigits(newValue.text);
+                    return TextEditingValue(
+                      text: formatted,
+                      selection: TextSelection.collapsed(
+                        offset: formatted.length,
+                      ),
+                    );
+                  }),
+                ],
+                decoration: _decor('01:35'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: DropdownButtonFormField<String>(
+                initialValue: _birthPeriod,
+                decoration: _decor(''),
+                items: const ['AM', 'PM']
+                    .map((p) => DropdownMenuItem(value: p, child: Text(p)))
+                    .toList(),
+                onChanged: (val) => setState(() => _birthPeriod = val ?? 'AM'),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 14),
 

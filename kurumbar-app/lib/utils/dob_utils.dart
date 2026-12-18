@@ -206,3 +206,16 @@ String maskPhoneNumber(String rawPhone) {
   if (digits.length < 6) return '**********';
   return '${digits.substring(0, 5)}*****';
 }
+
+String formatBirthTimeDigits(String raw) {
+  var digits = raw.replaceAll(RegExp(r'\D'), '');
+  if (digits.length > 4) {
+    digits = digits.substring(0, 4);
+  }
+  if (digits.length <= 2) return digits;
+  return '${digits.substring(0, 2)}:${digits.substring(2)}';
+}
+
+bool isValidBirthTime12h(String formatted) {
+  return RegExp(r'^(0[1-9]|1[0-2]):[0-5]\d$').hasMatch(formatted.trim());
+}
