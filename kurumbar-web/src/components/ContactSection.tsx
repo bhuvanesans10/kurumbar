@@ -162,9 +162,8 @@ export default function ContactSection({ lang }: ContactProps) {
                     தலைமை அலுவலக முகவரி (Head Office)
                   </h4>
                   <p className="text-xs text-[#475569] mt-1.5 leading-relaxed">
-                    தமிழ்நாடு குறும்பர் முன்னேற்ற சங்கம் தலைமை அலுவலகம்,<br />
-                    14/2B, ராஜாஜி சாலை, புதிய பேருந்து நிலையம் எதிரில்,<br />
-                    சேலம் - 636 004, தமிழ்நாடு.
+                    குறும்பர் சங்கம்,<br />
+                    சென்னை - 600 083, தமிழ்நாடு.
                   </p>
                 </div>
               </div>
@@ -178,8 +177,8 @@ export default function ContactSection({ lang }: ContactProps) {
                     கைபேசி &amp; வாட்ஸ்அப் உதவி எண்கள்
                   </h4>
                   <p className="text-xs text-[#475569] mt-1.5">
-                    தலைமைச் செயலகம்: <strong className="text-[#14532D]">+91 94432 12345</strong><br />
-                    வரன் &amp; சேவை மையம்: <strong className="text-[#14532D]">+91 98421 54321</strong>
+                    தலைமைச் செயலகம்: <strong className="text-[#14532D]">+91 73053 47667</strong><br />
+                    வரன் &amp; சேவை மையம்: <strong className="text-[#14532D]">+91 73053 47667</strong>
                   </p>
                 </div>
               </div>
@@ -193,8 +192,8 @@ export default function ContactSection({ lang }: ContactProps) {
                     மின்னஞ்சல் முகவரிகள் (Official Email)
                   </h4>
                   <p className="text-xs text-[#475569] mt-1.5">
-                    பொது தொடர்பு: <strong className="text-[#14532D]">support@kurumbar.org</strong><br />
-                    அலுவலகம்: <strong className="text-[#14532D]">admin@kurumbar.org</strong>
+                    பொது தொடர்பு: <strong className="text-[#14532D]">megamalaimadam@gmail.com</strong><br />
+                    அலுவலகம்: <strong className="text-[#14532D]">ysptamilnadu@gmail.com</strong>
                   </p>
                 </div>
               </div>
@@ -209,7 +208,7 @@ export default function ContactSection({ lang }: ContactProps) {
                   </h4>
                   <p className="text-xs text-[#475569] mt-1.5">
                     திங்கள் முதல் சனி வரை: காலை 9:30 - மாலை 6:30 மணி வரை<br />
-                    (ஞாயிறு விடுமுறை)
+                    (ஞாயிறு: காலை 8:00 - மதியம் 12:00 மணி வரை)
                   </p>
                 </div>
               </div>

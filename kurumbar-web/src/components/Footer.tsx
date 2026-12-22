@@ -42,8 +42,8 @@ export default function Footer({ lang }: FooterProps) {
 
             <p className="text-xs text-white/80 leading-relaxed max-w-sm">
               {isTa
-                ? "உலகெங்கும் வாழும் குறும்பர் (குரும்பா / கும்பா கவுண்டர்) சமுதாய மக்களை டிஜிட்டல் முறையில் ஒருங்கிணைத்து, கல்வி, திருமணம், வேலைவாய்ப்பு மற்றும் பாரம்பரிய வணிக சேவைகளை வழங்கும் அதிகாரப்பூர்வ தளம்."
-                : "Centralized digital platform unifying the global Kurumbar community with verified member registration, digital ID cards, matrimony, rural trade, and youth employment."}
+                ? "உலகெங்கும் வாழும் பூர்வகுடி குறும்பர் சமுதாய மக்களை டிஜிட்டல் முறையில் ஒருங்கிணைத்து சரித்திரம், கலாச்சாரம், கல்வி, வேலைவாய்ப்பு, திருமணம், சுயதொழில், சமூக பாதுகாப்பு மற்றும் பாரம்பரிய வணிக & மருத்துவ சேவைகளை வழங்கும் அதிகாரப்பூர்வ இணையதளம்."
+                : "Official digital platform uniting indigenous Kurumbar community members worldwide, providing history, culture, education, employment, matrimony, self-employment, social protection, and traditional trade & medical services."}
             </p>
 
             <div className="flex items-center gap-3 text-xs text-white/90 pt-1">
@@ -69,8 +69,13 @@ export default function Footer({ lang }: FooterProps) {
                 </Link>
               </li>
               <li>
+                <Link href="/#about" className="hover:text-[#FACC15] transition-colors">
+                  சரித்திரம் (History)
+                </Link>
+              </li>
+              <li>
                 <Link href="/kulam" className="hover:text-[#FACC15] transition-colors text-[#FACC15]">
-                  குலமும் குலதெய்வமும் (Kulam &amp; Kuladeivam)
+                  வரலாற்று சான்றிதழ்கள் (Historical Certificates)
                 </Link>
               </li>
               <li>
@@ -81,6 +86,21 @@ export default function Footer({ lang }: FooterProps) {
               <li>
                 <Link href="/#verify" className="hover:text-[#FACC15] transition-colors">
                   அடையாள அட்டை சரிபார்ப்பு (Verify ID)
+                </Link>
+              </li>
+              <li>
+                <Link href="/#marketplace" className="hover:text-[#FACC15] transition-colors">
+                  சுயதொழில் (Self-Employment)
+                </Link>
+              </li>
+              <li>
+                <Link href="/#jobs" className="hover:text-[#FACC15] transition-colors">
+                  வேலைவாய்ப்பு (Employment)
+                </Link>
+              </li>
+              <li>
+                <Link href="/#matrimony" className="hover:text-[#FACC15] transition-colors">
+                  திருமண தகவல் (Matrimony)
                 </Link>
               </li>
               <li>
@@ -109,12 +129,12 @@ export default function Footer({ lang }: FooterProps) {
               </li>
               <li>
                 <Link href="/#marketplace" className="hover:text-[#FACC15] transition-colors">
-                  செம்மறி ஆடு & கம்பளி சந்தை (Marketplace)
+                  குறும்பாடு &amp; கம்பளி சந்தை (Marketplace)
                 </Link>
               </li>
               <li>
                 <Link href="/#jobs" className="hover:text-[#FACC15] transition-colors">
-                  வேலைவாய்ப்பு மையம் (Job Portal)
+                  வேலைவாய்ப்பு மையம் (Job Center)
                 </Link>
               </li>
               <li>
@@ -124,7 +144,17 @@ export default function Footer({ lang }: FooterProps) {
               </li>
               <li>
                 <Link href="/#contact" className="hover:text-[#FACC15] transition-colors">
-                  மாணவர் கல்வி நிதி (Scholarships)
+                  மாணவர் கல்வி நிதி (Education Fund)
+                </Link>
+              </li>
+              <li>
+                <Link href="/#contact" className="hover:text-[#FACC15] transition-colors">
+                  சமுதாய சட்ட பாதுகாப்பு (Legal Protection)
+                </Link>
+              </li>
+              <li>
+                <Link href="/#contact" className="hover:text-[#FACC15] transition-colors">
+                  அரசு நலத்திட்டங்கள் பெறுதல் (Welfare Schemes)
                 </Link>
               </li>
             </ul>
@@ -135,17 +165,27 @@ export default function Footer({ lang }: FooterProps) {
             <h5 className="font-extrabold text-sm text-[#FACC15] tracking-wider uppercase">
               {isTa ? "முக்கிய மாவட்ட கிளைகள்" : "Key District Chapters"}
             </h5>
-            <div className="grid grid-cols-2 gap-1 text-[11px] text-white/75 font-medium">
-              <span>சேலம் (Salem)</span>
-              <span>ஈரோடு (Erode)</span>
-              <span>கோவை (Coimbatore)</span>
-              <span>திருப்பூர் (Tiruppur)</span>
-              <span>தர்மபுரி (Dharmapuri)</span>
-              <span>கிருஷ்ணகிரி (Krishnagiri)</span>
-              <span>நாமக்கல் (Namakkal)</span>
-              <span>திண்டுக்கல் (Dindigul)</span>
-              <span>வேலூர் (Vellore)</span>
-              <span>சென்னை (Chennai)</span>
+            <div className="grid grid-cols-3 gap-x-2 gap-y-1 text-[11px] text-white/80 font-medium">
+              <span>சென்னை</span>
+              <span>புதுக்கோட்டை</span>
+              <span>திருப்பூர்</span>
+              <span>செங்கல்பட்டு</span>
+              <span>திண்டுக்கல்</span>
+              <span>கோவை</span>
+              <span>காஞ்சிபுரம்</span>
+              <span>தேனி</span>
+              <span>நீலகிரி</span>
+              <span>திருவண்ணாமலை</span>
+              <span>கரூர்</span>
+              <span>தருமபுரி</span>
+              <span>திருச்சி</span>
+              <span>நாமக்கல்</span>
+              <span>கிருஷ்ணகிரி</span>
+              <span>விருத்தாசலம்</span>
+              <span>சேலம்</span>
+              <span>திருப்பத்தூர்</span>
+              <span>தஞ்சாவூர்</span>
+              <span>கள்ளக்குறிச்சி</span>
             </div>
             <p className="text-[10px] text-white/60 pt-2">
               மற்றும் தமிழகத்தின் 38 மாவட்டங்களிலும் கிளைகள் செயல்படுகின்றன.
