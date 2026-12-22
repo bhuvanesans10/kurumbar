@@ -193,7 +193,7 @@ export default function ContactSection({ lang }: ContactProps) {
                   </h4>
                   <p className="text-xs text-[#475569] mt-1.5">
                     பொது தொடர்பு: <strong className="text-[#14532D]">megamalaimadam@gmail.com</strong><br />
-                    அலுவலகம்: <strong className="text-[#14532D]">ysptamilnadu@gmail.com</strong>
+                    அலுவலகம்: <strong className="text-[#14532D]">rsptamilnadu@gmail.com</strong>
                   </p>
                 </div>
               </div>

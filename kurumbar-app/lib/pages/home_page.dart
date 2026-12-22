@@ -1145,7 +1145,7 @@ class _HomePageState extends State<HomePage> {
                 color: KurumbarDesignSystem.primaryGreen,
               ),
               title: const Text('megamalaimadam@gmail.com'),
-              subtitle: const Text('அலுவலகம்: ysptamilnadu@gmail.com'),
+              subtitle: const Text('அலுவலகம்: rsptamilnadu@gmail.com'),
             ),
             ListTile(
               contentPadding: EdgeInsets.zero,
