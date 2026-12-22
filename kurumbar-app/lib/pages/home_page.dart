@@ -288,7 +288,9 @@ class _HomePageState extends State<HomePage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              (isTa ? member['nameTa'] : member['nameEn'])?.toString() ?? '-',
+                              (isTa ? member['nameTa'] : member['nameEn'])
+                                      ?.toString() ??
+                                  '-',
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.bold,
@@ -389,9 +391,7 @@ class _HomePageState extends State<HomePage> {
             GestureDetector(
               onTap: () {
                 Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const KulamDirectoryPage(),
-                  ),
+                  MaterialPageRoute(builder: (_) => const KulamDirectoryPage()),
                 );
               },
               child: Container(
@@ -993,8 +993,7 @@ class _HomePageState extends State<HomePage> {
                   final name =
                       (isTa ? data['nameTa'] : data['nameEn'])?.toString() ??
                       queryId;
-                  final isApproved =
-                      status == 'APPROVED' || status == 'ACTIVE';
+                  final isApproved = status == 'APPROVED' || status == 'ACTIVE';
                   messenger.showSnackBar(
                     SnackBar(
                       content: Text(
@@ -1097,7 +1096,7 @@ class _HomePageState extends State<HomePage> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => Container(
+      builder: (_) => SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1111,22 +1110,73 @@ class _HomePageState extends State<HomePage> {
             ),
             const Divider(height: 20),
             ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(
+                Icons.location_on,
+                color: KurumbarDesignSystem.primaryGreen,
+              ),
+              title: Text(
+                isTa ? 'குறும்பர் சங்கம்' : 'Kurumbar Sangam',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              subtitle: Text(
+                isTa
+                    ? 'சென்னை - 600 083, தமிழ்நாடு'
+                    : 'Chennai - 600 083, Tamil Nadu',
+              ),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
               leading: const Icon(
                 Icons.phone,
                 color: KurumbarDesignSystem.primaryGreen,
               ),
-              title: const Text('+91 94432 12345'),
+              title: const Text('+91 73053 47667'),
               subtitle: Text(
-                isTa ? 'மாநில தலைமை அலுவலகம்' : 'State Headquarters',
+                isTa
+                    ? 'தலைமைச் செயலகம் & வரன் சேவை மையம்'
+                    : 'Headquarters & Matrimony Service Center',
               ),
             ),
             ListTile(
+              contentPadding: EdgeInsets.zero,
               leading: const Icon(
                 Icons.email,
                 color: KurumbarDesignSystem.primaryGreen,
               ),
-              title: const Text('support@kurumbar.org'),
-              subtitle: const Text('www.kurumbar.org'),
+              title: const Text('megamalaimadam@gmail.com'),
+              subtitle: const Text('அலுவலகம்: ysptamilnadu@gmail.com'),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(
+                Icons.access_time,
+                color: KurumbarDesignSystem.primaryGreen,
+              ),
+              title: Text(isTa ? 'வேலை நேரம்' : 'Office Hours'),
+              subtitle: Text(
+                isTa
+                    ? 'திங்கள் - சனி: காலை 9:30 - மாலை 6:30\nஞாயிறு: காலை 8:00 - மதியம் 12:00'
+                    : 'Mon - Sat: 9:30 AM - 6:30 PM\nSun: 8:00 AM - 12:00 PM',
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              isTa ? 'முக்கிய மாவட்ட கிளைகள்' : 'Key District Branches',
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+                color: KurumbarDesignSystem.primaryDark,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'சென்னை, செங்கல்பட்டு, காஞ்சிபுரம், திருவண்ணாமலை, திருச்சி, விருத்தாசலம், தஞ்சாவூர், புதுக்கோட்டை, திண்டுக்கல், தேனி, கரூர், நாமக்கல், சேலம், கள்ளக்குறிச்சி, திருப்பூர், கோவை, நீலகிரி, தருமபுரி, கிருஷ்ணகிரி, திருப்பத்தூர்.',
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.45,
+                color: Colors.grey.shade700,
+              ),
             ),
           ],
         ),

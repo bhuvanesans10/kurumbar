@@ -294,7 +294,8 @@ class _DigitalIdPageState extends State<DigitalIdPage>
                         ),
                       ),
                       Text(
-                        member['validUntil']?.toString() ?? 'வாழ்நாள் உறுப்பினர் (Lifetime)',
+                        member['validUntil']?.toString() ??
+                            'வாழ்நாள் உறுப்பினர் (Lifetime)',
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 13,
@@ -620,7 +621,7 @@ class _DigitalIdPageState extends State<DigitalIdPage>
             ),
             child: const Center(
               child: Text(
-                'ஹெல்ப்லைன்: +91 94432 12345 | www.kurumbar.org',
+                'ஹெல்ப்லைன்: +91 73053 47667 | www.kurumbar.org',
                 style: TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.bold,
