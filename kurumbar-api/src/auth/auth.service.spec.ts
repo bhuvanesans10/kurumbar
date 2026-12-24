@@ -1,6 +1,8 @@
 import { Test, TestingModule } from "@nestjs/testing";
 import { ConfigService } from "@nestjs/config";
 import {
+  BadRequestException,
+  ForbiddenException,
   InternalServerErrorException,
   UnauthorizedException,
 } from "@nestjs/common";
@@ -9,8 +11,12 @@ import { PrismaService } from "src/prisma/prisma.service";
 
 interface PrismaAuthMock {
   adminUser: {
+    count: jest.Mock;
     findUnique: jest.Mock;
+    findMany: jest.Mock;
+    create: jest.Mock;
     update: jest.Mock;
+    upsert: jest.Mock;
   };
   member: {
     findUnique: jest.Mock;
@@ -25,8 +31,12 @@ describe("AuthService", () => {
   const createService = async (env: Record<string, string | undefined>) => {
     prismaMock = {
       adminUser: {
+        count: jest.fn(),
         findUnique: jest.fn(),
+        findMany: jest.fn(),
+        create: jest.fn(),
         update: jest.fn(),
+        upsert: jest.fn(),
       },
       member: {
         findUnique: jest.fn(),
@@ -182,6 +192,64 @@ describe("AuthService", () => {
         exp: 9999999999,
       });
       expect(memberRes.type).toBe("MEMBER");
+    });
+
+    it("allows first-time admin setup without setupKey when zero admins exist", async () => {
+      prismaMock.adminUser.count.mockResolvedValue(0);
+      prismaMock.adminUser.upsert.mockResolvedValue({
+        id: "adm-first",
+        email: "first@kurumbar.org",
+        name: "First Admin",
+        role: "SUPER_ADMIN",
+      });
+
+      const res = await service.setupOrResetAdminPassword({
+        email: "first@kurumbar.org",
+        name: "First Admin",
+        newPassword: "NewStrongPass!1",
+      });
+
+      expect(res.success).toBe(true);
+      expect(res.admin.role).toBe("SUPER_ADMIN");
+    });
+
+    it("rejects setupOrResetAdminPassword when admins exist and setupKey is invalid", async () => {
+      prismaMock.adminUser.count.mockResolvedValue(1);
+      await expect(
+        service.setupOrResetAdminPassword({
+          email: "admin@kurumbar.org",
+          newPassword: "NewStrongPass!1",
+          setupKey: "wrong-key",
+        }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it("changes admin password when currentPassword matches and rejects same password", async () => {
+      const currentHash = service.hashPassword("OldStrongPass!1");
+      prismaMock.adminUser.findUnique.mockResolvedValue({
+        id: "adm-1",
+        email: "admin@kurumbar.org",
+        passwordHash: currentHash,
+        isActive: true,
+      });
+      prismaMock.adminUser.update.mockResolvedValue({});
+
+      await expect(
+        service.changeAdminPassword({
+          email: "admin@kurumbar.org",
+          currentPassword: "OldStrongPass!1",
+          newPassword: "OldStrongPass!1",
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      const res = await service.changeAdminPassword({
+        email: "admin@kurumbar.org",
+        currentPassword: "OldStrongPass!1",
+        newPassword: "NewStrongPass!2",
+      });
+
+      expect(res.success).toBe(true);
+      expect(prismaMock.adminUser.update).toHaveBeenCalled();
     });
   });
 });

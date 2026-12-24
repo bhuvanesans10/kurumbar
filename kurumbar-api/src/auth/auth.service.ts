@@ -1,4 +1,7 @@
 import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
   Injectable,
   InternalServerErrorException,
   Logger,
@@ -7,7 +10,13 @@ import {
 import { ConfigService } from "@nestjs/config";
 import * as crypto from "crypto";
 import { PrismaService } from "src/prisma/prisma.service";
+import { AdminRole } from "src/prisma/generated/enums";
 import { AuthRole, AuthUserPayload, isAdminRole } from "./auth.types";
+import {
+  AdminChangePasswordDto,
+  AdminSetupPasswordDto,
+  CreateAdminUserDto,
+} from "./dto/admin-password.dto";
 
 export interface AdminLoginResult {
   accessToken: string;
@@ -222,5 +231,150 @@ export class AuthService {
       throw new UnauthorizedException("Member session is no longer valid.");
     }
     return { type: "MEMBER", user: member };
+  }
+
+  private isValidSetupKey(providedKey?: string): boolean {
+    const provided = providedKey?.trim();
+    if (!provided) {
+      return false;
+    }
+    const configuredKey =
+      this.configService.get<string>("ADMIN_SETUP_KEY")?.trim() ||
+      this.configService.get<string>("ADMIN_SEED_PASSWORD")?.trim();
+    if (!configuredKey || configuredKey === "your value here") {
+      return false;
+    }
+    const a = Buffer.from(provided, "utf8");
+    const b = Buffer.from(configuredKey, "utf8");
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  }
+
+  async setupOrResetAdminPassword(dto: AdminSetupPasswordDto) {
+    const normalizedEmail = dto.email.trim().toLowerCase();
+    const totalAdmins = await this.prisma.adminUser.count();
+
+    if (totalAdmins > 0 && !this.isValidSetupKey(dto.setupKey)) {
+      throw new ForbiddenException(
+        "Valid Admin Setup Key is required to set or reset password when an admin account already exists.",
+      );
+    }
+
+    const passwordHash = this.hashPassword(dto.newPassword);
+    const displayName = dto.name?.trim() || "Kurumbar Admin";
+
+    const admin = await this.prisma.adminUser.upsert({
+      where: { email: normalizedEmail },
+      update: {
+        passwordHash,
+        isActive: true,
+      },
+      create: {
+        email: normalizedEmail,
+        name: displayName,
+        passwordHash,
+        role: totalAdmins === 0 ? AdminRole.SUPER_ADMIN : AdminRole.MODERATOR,
+        isActive: true,
+      },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+      },
+    });
+
+    this.logger.log(
+      `Admin password set/reset for ${admin.email} (${admin.id})`,
+    );
+    return {
+      success: true,
+      message: "Password has been set successfully. You can now sign in.",
+      admin,
+    };
+  }
+
+  async changeAdminPassword(dto: AdminChangePasswordDto) {
+    const normalizedEmail = dto.email.trim().toLowerCase();
+    if (dto.currentPassword === dto.newPassword) {
+      throw new BadRequestException(
+        "New password must be different from current password.",
+      );
+    }
+
+    const admin = await this.prisma.adminUser.findUnique({
+      where: { email: normalizedEmail },
+    });
+
+    if (
+      !admin ||
+      !admin.isActive ||
+      !this.verifyPassword(dto.currentPassword, admin.passwordHash)
+    ) {
+      throw new UnauthorizedException("Invalid email or current password.");
+    }
+
+    await this.prisma.adminUser.update({
+      where: { id: admin.id },
+      data: { passwordHash: this.hashPassword(dto.newPassword) },
+    });
+
+    this.logger.log(`Admin password changed for ${admin.email} (${admin.id})`);
+    return {
+      success: true,
+      message: "Password updated successfully.",
+    };
+  }
+
+  async listAdminUsers() {
+    return this.prisma.adminUser.findMany({
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        isActive: true,
+        lastLoginAt: true,
+        createdAt: true,
+      },
+    });
+  }
+
+  async createAdminUser(dto: CreateAdminUserDto) {
+    const normalizedEmail = dto.email.trim().toLowerCase();
+    const existing = await this.prisma.adminUser.findUnique({
+      where: { email: normalizedEmail },
+    });
+    if (existing) {
+      throw new ConflictException(
+        `Admin account already exists for ${normalizedEmail}`,
+      );
+    }
+
+    const role =
+      dto.role === "SUPER_ADMIN" ? AdminRole.SUPER_ADMIN : AdminRole.MODERATOR;
+
+    const created = await this.prisma.adminUser.create({
+      data: {
+        email: normalizedEmail,
+        name: dto.name.trim(),
+        passwordHash: this.hashPassword(dto.password),
+        role,
+        isActive: true,
+      },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        isActive: true,
+        createdAt: true,
+      },
+    });
+
+    this.logger.log(
+      `Created new admin user ${created.email} (${created.role})`,
+    );
+    return created;
   }
 }
