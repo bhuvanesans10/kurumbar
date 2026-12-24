@@ -228,7 +228,7 @@ async function main(
   return app;
 }
 
-async function bootstrap() {
+async function initializeApp() {
   try {
     let configService = new ConfigService();
     const isHttps =
@@ -373,6 +373,26 @@ async function bootstrap() {
     await app.init();
     await fastifyInstance.ready();
 
+    return { app, adapter, fastifyInstance, mainServer, port };
+  } catch (error: any) {
+    Logger.error(
+      "Fatal error during bootstrap: " + error.message,
+      error.stack,
+      "Bootstrap",
+    );
+    throw error;
+  }
+}
+
+export async function createFastifyServer() {
+  const { fastifyInstance } = await initializeApp();
+  return fastifyInstance;
+}
+
+async function bootstrap() {
+  try {
+    const { app, mainServer, port } = await initializeApp();
+
     mainServer.listen(port, () => {
       Logger.log(`Main server listening on port ${port}`, "Bootstrap");
     });
@@ -400,22 +420,19 @@ async function bootstrap() {
         }
       });
     });
-  } catch (error: any) {
-    Logger.error(
-      "Fatal error during bootstrap: " + error.message,
-      error.stack,
-      "Bootstrap",
-    );
+  } catch {
     process.exit(1);
   }
 }
 
-process.on("unhandledRejection", (reason, _promise) => {
-  Logger.error("Unhandled Rejection:", reason, "Bootstrap");
-});
-process.on("uncaughtException", (err) => {
-  Logger.error("Uncaught Exception:", err, "Bootstrap");
-  process.exit(1);
-});
+if (!process.env.VERCEL) {
+  process.on("unhandledRejection", (reason, _promise) => {
+    Logger.error("Unhandled Rejection:", reason, "Bootstrap");
+  });
+  process.on("uncaughtException", (err) => {
+    Logger.error("Uncaught Exception:", err, "Bootstrap");
+    process.exit(1);
+  });
 
-bootstrap();
+  void bootstrap();
+}
