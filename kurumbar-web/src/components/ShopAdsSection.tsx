@@ -48,30 +48,21 @@ function ShopAdCard({ ad, isTa }: { ad: ShopAdItem; isTa: boolean }) {
   return (
     <article className="bg-white rounded-3xl border-2 border-[#E2E8F0] hover:border-[#15803D]/50 shadow-lg overflow-hidden transition-all duration-300 grid grid-cols-1 lg:grid-cols-12">
       {/* Large Shop Photo Showcase */}
-      <div className="lg:col-span-6 bg-[#0F172A] relative flex flex-col justify-between min-h-[280px] sm:min-h-[340px]">
+      <div className="lg:col-span-6 bg-[#FAFAF5] border-b lg:border-b-0 lg:border-r border-[#E2E8F0] relative flex flex-col justify-between">
         {currentPhoto ? (
-          <img
-            src={currentPhoto}
-            alt={`${ad.shopName} - ${photoIndex + 1}`}
-            className="w-full h-72 sm:h-96 object-cover"
-          />
+          <div className="relative flex-1 flex items-center justify-center bg-white p-2 sm:p-3 min-h-[280px] sm:min-h-[360px]">
+            <img
+              src={currentPhoto}
+              alt={`${ad.shopName} - ${photoIndex + 1}`}
+              className="w-full h-full max-h-[480px] object-contain rounded-2xl"
+            />
+          </div>
         ) : (
-          <div className="w-full h-72 sm:h-96 bg-gradient-to-br from-[#14532D] to-[#15803D] flex flex-col items-center justify-center text-white/90 p-6">
+          <div className="w-full h-full min-h-[280px] sm:min-h-[360px] bg-gradient-to-br from-[#14532D] to-[#15803D] flex flex-col items-center justify-center text-white/90 p-6">
             <Store className="w-16 h-16 mb-3 text-[#FACC15]" />
             <span className="font-black text-lg text-center">{ad.shopName}</span>
           </div>
         )}
-
-        {/* Featured Ad Ribbon */}
-        <div className="absolute top-4 left-4 flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FACC15] text-[#14532D] text-xs font-black shadow-md">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>{isTa ? "சிறப்பு விளம்பரம்" : "FEATURED AD"}</span>
-          </span>
-          <span className="px-3 py-1 rounded-full bg-black/70 backdrop-blur-xs text-white text-xs font-bold">
-            {ad.businessType}
-          </span>
-        </div>
 
         {/* Photo Navigation Arrows */}
         {photos.length > 1 && (
@@ -94,7 +85,7 @@ function ShopAdCard({ ad, isTa }: { ad: ShopAdItem; isTa: boolean }) {
             </button>
 
             {/* Thumbnail strip */}
-            <div className="bg-black/75 px-3 py-2 flex items-center gap-2 overflow-x-auto">
+            <div className="bg-[#F1F5F9] border-t border-[#E2E8F0] px-3 py-2 flex items-center gap-2 overflow-x-auto">
               {photos.map((photo, idx) => (
                 <button
                   key={`${ad.id}-thumb-${idx}`}
@@ -102,7 +93,7 @@ function ShopAdCard({ ad, isTa }: { ad: ShopAdItem; isTa: boolean }) {
                   onClick={() => setPhotoIndex(idx)}
                   className={`w-14 h-10 rounded-lg overflow-hidden border-2 shrink-0 cursor-pointer transition-all ${
                     idx === photoIndex
-                      ? "border-[#FACC15] scale-105"
+                      ? "border-[#15803D] scale-105"
                       : "border-transparent opacity-70 hover:opacity-100"
                   }`}
                 >
@@ -122,9 +113,15 @@ function ShopAdCard({ ad, isTa }: { ad: ShopAdItem; isTa: boolean }) {
       <div className="lg:col-span-6 p-6 sm:p-8 flex flex-col justify-between space-y-5">
         <div className="space-y-4">
           <div>
-            <p className="text-xs font-extrabold uppercase tracking-wider text-[#15803D] mb-1">
-              {ad.businessType}
-            </p>
+            <div className="flex flex-wrap items-center gap-2 mb-2">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FACC15] text-[#14532D] text-xs font-black shadow-2xs">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>{isTa ? "சிறப்பு விளம்பரம்" : "FEATURED AD"}</span>
+              </span>
+              <span className="px-3 py-1 rounded-full bg-[#DCFCE7] text-[#14532D] text-xs font-extrabold">
+                {ad.businessType}
+              </span>
+            </div>
             <h3 className="text-2xl sm:text-3xl font-black text-[#14532D] leading-tight">
               {ad.shopName}
             </h3>
