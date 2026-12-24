@@ -275,13 +275,13 @@ export default function App() {
         fetchContactEnquiries(),
       ])
       setStats(statsRes)
-      setMembers(membersRes.items)
-      setMatrimonyList(matrimonyRes.items)
-      setMarketList(marketRes.items)
-      setAdsList(adsRes)
-      setJobsList(jobsRes.items)
-      setNewsList(newsRes.items)
-      setEnquiriesList(contactRes.items)
+      setMembers(Array.isArray(membersRes?.items) ? membersRes.items : [])
+      setMatrimonyList(Array.isArray(matrimonyRes?.items) ? matrimonyRes.items : [])
+      setMarketList(Array.isArray(marketRes?.items) ? marketRes.items : [])
+      setAdsList(Array.isArray(adsRes) ? adsRes : [])
+      setJobsList(Array.isArray(jobsRes?.items) ? jobsRes.items : [])
+      setNewsList(Array.isArray(newsRes?.items) ? newsRes.items : [])
+      setEnquiriesList(Array.isArray(contactRes?.items) ? contactRes.items : [])
     } catch (err) {
       if (err instanceof AdminUnauthorizedError) {
         handleSignOut('அமர்வு காலாவதியானது. மீண்டும் உள்நுழையவும் (Session expired).')
@@ -1045,11 +1045,11 @@ export default function App() {
               </div>
             </div>
             <p className="text-2xl font-black text-[#14532D] mt-2">
-              {(stats?.members.total ?? members.length).toLocaleString('en-IN')}
+              {(stats?.members?.total ?? members.length).toLocaleString('en-IN')}
             </p>
             <span className="text-[11px] font-bold text-[#854D0E] mt-1 block">
-              நிலுவை KYC: {stats?.members.pending ?? members.filter((m) => m.status === 'PENDING').length} •
-              அங்கீகரிக்கப்பட்டவை: {stats?.members.approved ?? members.filter((m) => m.status === 'APPROVED').length}
+              நிலுவை KYC: {stats?.members?.pending ?? members.filter((m) => m.status === 'PENDING').length} •
+              அங்கீகரிக்கப்பட்டவை: {stats?.members?.approved ?? members.filter((m) => m.status === 'APPROVED').length}
             </span>
           </div>
 
@@ -1061,11 +1061,11 @@ export default function App() {
               </div>
             </div>
             <p className="text-2xl font-black text-pink-900 mt-2">
-              {(stats?.matrimony.total ?? matrimonyList.length).toLocaleString('en-IN')}
+              {(stats?.matrimony?.total ?? matrimonyList.length).toLocaleString('en-IN')}
             </p>
             <span className="text-[11px] font-bold text-pink-700 mt-1 block">
-              நிலுவை: {stats?.matrimony.pending ?? matrimonyList.filter((m) => m.status === 'PENDING').length} •
-              அங்கீகாரம்: {stats?.matrimony.approved ?? matrimonyList.filter((m) => m.status === 'APPROVED').length}
+              நிலுவை: {stats?.matrimony?.pending ?? matrimonyList.filter((m) => m.status === 'PENDING').length} •
+              அங்கீகாரம்: {stats?.matrimony?.approved ?? matrimonyList.filter((m) => m.status === 'APPROVED').length}
             </span>
           </div>
 
@@ -1077,8 +1077,8 @@ export default function App() {
               </div>
             </div>
             <p className="text-2xl font-black text-amber-900 mt-2">
-              {(stats?.market.active ?? marketList.filter((m) => m.status === 'ACTIVE').length)} /{' '}
-              {(stats?.jobs.active ?? jobsList.filter((j) => j.status === 'ACTIVE').length)}
+              {(stats?.market?.active ?? marketList.filter((m) => m.status === 'ACTIVE').length)} /{' '}
+              {(stats?.jobs?.active ?? jobsList.filter((j) => j.status === 'ACTIVE').length)}
             </p>
             <span className="text-[11px] font-bold text-amber-700 mt-1 block">
               செயலில் உள்ள பொருட்கள் / வேலைவாய்ப்புகள்
@@ -1093,10 +1093,10 @@ export default function App() {
               </div>
             </div>
             <p className="text-2xl font-black text-[#854D0E] mt-2">
-              {stats?.contact.open ?? enquiriesList.filter((e) => e.status !== 'RESOLVED').length}
+              {stats?.contact?.open ?? enquiriesList.filter((e) => e.status !== 'RESOLVED').length}
             </p>
             <span className="text-[11px] font-bold text-[#15803D] mt-1 block">
-              புதிய வினவல்கள் • வெளியிடப்பட்ட செய்திகள்: {stats?.news.published ?? newsList.filter((n) => n.isPublished).length}
+              புதிய வினவல்கள் • வெளியிடப்பட்ட செய்திகள்: {stats?.news?.published ?? newsList.filter((n) => n.isPublished).length}
             </span>
           </div>
         </div>

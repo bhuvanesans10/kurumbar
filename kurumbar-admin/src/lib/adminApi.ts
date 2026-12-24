@@ -210,7 +210,53 @@ export async function fetchCurrentAdmin(): Promise<{ type: string; user: AdminUs
 }
 
 export async function fetchDashboardStats(): Promise<DashboardStatsResponse> {
-  return apiRequest<DashboardStatsResponse>('/stats')
+  const raw = await apiRequest<
+    Partial<DashboardStatsResponse> & {
+      totalMembers?: number
+      pendingMembers?: number
+      approvedMembers?: number
+      totalMatrimony?: number
+      pendingMatrimony?: number
+      approvedMatrimony?: number
+      activeMarketProducts?: number
+      totalMarketProducts?: number
+      activeJobs?: number
+      totalJobs?: number
+      publishedNews?: number
+      totalNews?: number
+      newEnquiries?: number
+      totalEnquiries?: number
+    }
+  >('/stats')
+
+  return {
+    members: {
+      total: raw.members?.total ?? raw.totalMembers ?? 0,
+      pending: raw.members?.pending ?? raw.pendingMembers ?? 0,
+      approved: raw.members?.approved ?? raw.approvedMembers ?? 0,
+    },
+    matrimony: {
+      total: raw.matrimony?.total ?? raw.totalMatrimony ?? 0,
+      pending: raw.matrimony?.pending ?? raw.pendingMatrimony ?? 0,
+      approved: raw.matrimony?.approved ?? raw.approvedMatrimony ?? 0,
+    },
+    market: {
+      total: raw.market?.total ?? raw.totalMarketProducts ?? raw.activeMarketProducts ?? 0,
+      active: raw.market?.active ?? raw.activeMarketProducts ?? 0,
+    },
+    jobs: {
+      total: raw.jobs?.total ?? raw.totalJobs ?? raw.activeJobs ?? 0,
+      active: raw.jobs?.active ?? raw.activeJobs ?? 0,
+    },
+    news: {
+      total: raw.news?.total ?? raw.totalNews ?? raw.publishedNews ?? 0,
+      published: raw.news?.published ?? raw.publishedNews ?? 0,
+    },
+    contact: {
+      total: raw.contact?.total ?? raw.totalEnquiries ?? raw.newEnquiries ?? 0,
+      open: raw.contact?.open ?? raw.newEnquiries ?? 0,
+    },
+  }
 }
 
 export async function fetchMembers(): Promise<PaginatedResponse<ApiMemberRecord>> {
