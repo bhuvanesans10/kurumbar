@@ -7,7 +7,7 @@
     "emitDecoratorMetadata": true,
     "experimentalDecorators": true,
     "target": "es2022",
-    "lib": ["es2023"],
+    "lib": ["es2023", "DOM"],
     "sourceMap": true,
     "outDir": "./dist",
     "incremental": true,
