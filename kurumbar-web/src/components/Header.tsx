@@ -121,8 +121,8 @@ export default function Header({ lang, setLang }: HeaderProps) {
             </div>
           </Link>
 
-          {/* Desktop Navigation Links (overflow-safe across 1280px–1920px+) */}
-          <nav className="hidden xl:flex items-center justify-center gap-0.5 2xl:gap-1.5 min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {/* Desktop Navigation Links (wrap safely so no item is ever clipped) */}
+          <nav className="hidden xl:flex flex-wrap items-center justify-center gap-x-0.5 gap-y-1 2xl:gap-x-1 min-w-0 flex-1">
             <Link
               href="/#home"
               className="px-1.5 2xl:px-2.5 py-1.5 text-[11px] 2xl:text-[13px] font-bold text-[#1E293B] hover:text-[#15803D] hover:bg-[#DCFCE7]/50 rounded-lg transition-colors whitespace-nowrap shrink-0"
