@@ -29,7 +29,9 @@ import {
   Clock,
   Archive,
   MapPin,
+  Megaphone,
 } from 'lucide-react'
+import ShopAdsAdminTab from './components/ShopAdsAdminTab'
 import {
   formatTamilShortDate,
   getDisplayPhone,
@@ -38,12 +40,15 @@ import {
 import MatrimonyBiodataSheet from './components/MatrimonyBiodataSheet'
 import {
   AdminUnauthorizedError,
+  createAd,
   createNews,
+  deleteAd,
   deleteJob,
   deleteMarket,
   deleteMatrimony,
   deleteMember,
   deleteNews,
+  fetchAdsAll,
   fetchContactEnquiries,
   fetchCurrentAdmin,
   fetchDashboardStats,
@@ -56,6 +61,7 @@ import {
   getStoredAdminToken,
   loginAdmin,
   setStoredAdminToken,
+  updateAd,
   updateEnquiryStatus,
   updateJobStatus,
   updateMarketStatus,
@@ -68,7 +74,9 @@ import {
   type ApiMarketRecord,
   type ApiMemberRecord,
   type ApiNewsRecord,
+  type ApiShopAdRecord,
   type DashboardStatsResponse,
+  type ShopAdPayload,
 } from './lib/adminApi'
 
 export const TN_ADMIN_DISTRICTS = [
@@ -139,7 +147,7 @@ const NEWS_CATEGORY_LABELS: Record<ApiNewsRecord['category'], string> = {
   GENERAL: 'பொது அறிவிப்பு (General)',
 }
 
-type AdminTab = 'members' | 'matrimony' | 'marketplace' | 'jobs' | 'broadcast' | 'contact'
+type AdminTab = 'members' | 'matrimony' | 'marketplace' | 'ads' | 'jobs' | 'broadcast' | 'contact'
 
 export default function App() {
   // Authentication State
@@ -175,6 +183,7 @@ export default function App() {
   const [busyActionId, setBusyActionId] = useState<string | null>(null)
 
   const [marketList, setMarketList] = useState<ApiMarketRecord[]>([])
+  const [adsList, setAdsList] = useState<ApiShopAdRecord[]>([])
   const [jobsList, setJobsList] = useState<ApiJobRecord[]>([])
   const [newsList, setNewsList] = useState<ApiNewsRecord[]>([])
   const [enquiriesList, setEnquiriesList] = useState<ApiContactEnquiryRecord[]>([])
@@ -220,6 +229,7 @@ export default function App() {
       setMembers([])
       setMatrimonyList([])
       setMarketList([])
+      setAdsList([])
       setJobsList([])
       setNewsList([])
       setEnquiriesList([])
@@ -239,6 +249,7 @@ export default function App() {
         membersRes,
         matrimonyRes,
         marketRes,
+        adsRes,
         jobsRes,
         newsRes,
         contactRes,
@@ -247,6 +258,7 @@ export default function App() {
         fetchMembers(),
         fetchMatrimonyAll(),
         fetchMarketAll(),
+        fetchAdsAll(),
         fetchJobsAll(),
         fetchNewsAll(),
         fetchContactEnquiries(),
@@ -255,6 +267,7 @@ export default function App() {
       setMembers(membersRes.items)
       setMatrimonyList(matrimonyRes.items)
       setMarketList(marketRes.items)
+      setAdsList(adsRes)
       setJobsList(jobsRes.items)
       setNewsList(newsRes.items)
       setEnquiriesList(contactRes.items)
@@ -851,6 +864,12 @@ export default function App() {
                 label: 'சந்தை (Market)',
                 icon: Store,
                 count: marketList.filter((m) => !m.isVerified).length,
+              },
+              {
+                id: 'ads' as const,
+                label: 'விளம்பரங்கள் (Shop Ads)',
+                icon: Megaphone,
+                count: adsList.filter((a) => a.status === 'ACTIVE').length,
               },
               {
                 id: 'jobs' as const,
@@ -1834,6 +1853,45 @@ export default function App() {
               </div>
             )}
           </div>
+        )}
+
+        {/* TAB 7: BRAND & SHOP ADVERTISEMENTS */}
+        {activeTab === 'ads' && (
+          <ShopAdsAdminTab
+            adsList={adsList}
+            busyActionId={busyActionId}
+            onShowToast={showToast}
+            onCreateAd={async (payload: ShopAdPayload) => {
+              await runMutation(
+                'create-ad',
+                async () => {
+                  const created = await createAd(payload)
+                  setAdsList((prev) => [created, ...prev])
+                },
+                'புதிய கடை விளம்பரம் வெற்றிகரமாக வெளியிடப்பட்டது.',
+              )
+            }}
+            onUpdateAd={async (id: string, payload: Partial<ShopAdPayload>) => {
+              await runMutation(
+                id,
+                async () => {
+                  const updated = await updateAd(id, payload)
+                  setAdsList((prev) => prev.map((x) => (x.id === id ? updated : x)))
+                },
+                'கடை விளம்பரம் புதுப்பிக்கப்பட்டது.',
+              )
+            }}
+            onDeleteAd={async (id: string) => {
+              await runMutation(
+                id,
+                async () => {
+                  await deleteAd(id)
+                  setAdsList((prev) => prev.filter((x) => x.id !== id))
+                },
+                'கடை விளம்பரம் நீக்கப்பட்டது.',
+              )
+            }}
+          />
         )}
       </main>
 

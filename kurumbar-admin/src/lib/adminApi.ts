@@ -352,3 +352,57 @@ export async function updateEnquiryStatus(
     body: JSON.stringify({ status }),
   })
 }
+
+export interface ApiShopAdRecord {
+  id: string
+  shopName: string
+  businessType: string
+  businessDescription: string
+  shopLocation: string
+  shopAddress: string
+  mobileNumber: string
+  websiteUrl?: string | null
+  photos: string[]
+  status: 'ACTIVE' | 'PAUSED' | 'ARCHIVED'
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ShopAdPayload {
+  shopName: string
+  businessType: string
+  businessDescription: string
+  shopLocation: string
+  shopAddress: string
+  mobileNumber: string
+  websiteUrl?: string
+  photos?: string[]
+  status?: 'ACTIVE' | 'PAUSED' | 'ARCHIVED'
+}
+
+export async function fetchAdsAll(): Promise<ApiShopAdRecord[]> {
+  return apiRequest<ApiShopAdRecord[]>('/ads/admin/all')
+}
+
+export async function createAd(payload: ShopAdPayload): Promise<ApiShopAdRecord> {
+  return apiRequest<ApiShopAdRecord>('/ads', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function updateAd(
+  id: string,
+  payload: Partial<ShopAdPayload>,
+): Promise<ApiShopAdRecord> {
+  return apiRequest<ApiShopAdRecord>(`/ads/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function deleteAd(id: string): Promise<{ deleted: boolean; id: string }> {
+  return apiRequest<{ deleted: boolean; id: string }>(`/ads/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  })
+}
