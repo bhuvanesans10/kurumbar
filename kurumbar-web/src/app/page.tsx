@@ -8,6 +8,7 @@ import KulamDirectorySection from "@/components/KulamDirectorySection";
 import MemberRegistration from "@/components/MemberRegistration";
 import MatrimonySection from "@/components/MatrimonySection";
 import MarketplaceSection from "@/components/MarketplaceSection";
+import ShopAdsSection from "@/components/ShopAdsSection";
 import JobsSection from "@/components/JobsSection";
 import NewsSection from "@/components/NewsSection";
 import GallerySection from "@/components/GallerySection";
@@ -44,6 +45,9 @@ export default function HomePage() {
 
         {/* Handloom Blankets & Livestock Marketplace Section */}
         <MarketplaceSection lang={lang} />
+
+        {/* Featured Brand & Shop Advertisements */}
+        <ShopAdsSection lang={lang} />
 
         {/* Community Employment & Careers Section */}
         <JobsSection lang={lang} />
