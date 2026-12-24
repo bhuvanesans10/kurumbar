@@ -197,6 +197,25 @@ model ContactEnquiry {
   @@map("contact_enquiries")
 }
 
+model ShopAdvertisement {
+  id                  String              @id @default(cuid())
+  shopName            String
+  businessType        String
+  businessDescription String
+  shopLocation        String
+  shopAddress         String
+  mobileNumber        String
+  websiteUrl          String?
+  photos              String[]            @default([])
+  status              AdvertisementStatus @default(ACTIVE)
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  @@index([status])
+  @@index([shopLocation])
+  @@map("shop_advertisements")
+}
+
 // ============================================================================
 // ENUMS (keep all enums in this lower section, after all models)
 // ============================================================================
@@ -266,4 +285,10 @@ enum EnquiryStatus {
   NEW
   IN_PROGRESS
   RESOLVED
+}
+
+enum AdvertisementStatus {
+  ACTIVE
+  PAUSED
+  ARCHIVED
 }

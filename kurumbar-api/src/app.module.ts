@@ -16,6 +16,7 @@ import { NewsModule } from "./news/news.module";
 import { OtpModule } from "./otp/otp.module";
 import { ContactModule } from "./contact/contact.module";
 import { StatsModule } from "./stats/stats.module";
+import { AdsModule } from "./ads/ads.module";
 import { ShutdownObserver } from "./util/middlewares/shutdown-observer";
 
 @Module({
@@ -33,6 +34,7 @@ import { ShutdownObserver } from "./util/middlewares/shutdown-observer";
     NewsModule,
     ContactModule,
     StatsModule,
+    AdsModule,
     SentryModule.forRoot(),
   ],
   providers: [
