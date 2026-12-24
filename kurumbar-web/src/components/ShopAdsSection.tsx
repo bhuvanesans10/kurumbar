@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { getPublicApiBaseUrl } from "@/lib/apiConfig";
 import {
   ChevronLeft,
   ChevronRight,
@@ -185,9 +186,7 @@ export default function ShopAdsSection({ lang }: ShopAdsSectionProps) {
   useEffect(() => {
     const fetchAds = async () => {
       try {
-        const apiUrl = (
-          process.env.NEXT_PUBLIC_API_URL || "http://localhost:3005/api"
-        ).replace(/\/+$/, "");
+        const apiUrl = getPublicApiBaseUrl();
         const res = await fetch(`${apiUrl}/ads`);
         if (res.ok) {
           const data = (await res.json()) as ShopAdItem[];
