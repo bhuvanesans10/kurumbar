@@ -11,6 +11,7 @@ import 'package:kurumbar/pages/marketplace_page.dart';
 import 'package:kurumbar/pages/registration_page.dart';
 import 'package:kurumbar/utils/design_system.dart';
 import 'package:kurumbar/utils/image_resolver.dart';
+import 'package:kurumbar/widgets/shop_ads_showcase.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -471,6 +472,11 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
             ),
+
+            const SizedBox(height: 22),
+
+            // Featured Brand & Shop Advertisements
+            ShopAdsShowcase(isTa: isTa),
 
             const SizedBox(height: 22),
 
