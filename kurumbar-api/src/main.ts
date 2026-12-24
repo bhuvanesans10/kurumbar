@@ -129,6 +129,8 @@ async function main(
         origin = [
           "https://stg.kurumbar.org",
           "https://stg-admin.kurumbar.org",
+          "https://kurumbar.org",
+          "https://www.kurumbar.org",
           "https://kurumbar-web.vercel.app",
           "https://kurumbar-admin.vercel.app",
         ];
