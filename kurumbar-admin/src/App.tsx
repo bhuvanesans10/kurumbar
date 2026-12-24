@@ -30,8 +30,10 @@ import {
   Archive,
   MapPin,
   Megaphone,
+  KeyRound,
 } from 'lucide-react'
 import ShopAdsAdminTab from './components/ShopAdsAdminTab'
+import AdminAccountModal from './components/AdminAccountModal'
 import {
   formatTamilShortDate,
   getDisplayPhone,
@@ -40,6 +42,7 @@ import {
 import MatrimonyBiodataSheet from './components/MatrimonyBiodataSheet'
 import {
   AdminUnauthorizedError,
+  changeAdminPassword,
   createAd,
   createNews,
   deleteAd,
@@ -61,6 +64,7 @@ import {
   getStoredAdminToken,
   loginAdmin,
   setStoredAdminToken,
+  setupOrResetAdminPassword,
   updateAd,
   updateEnquiryStatus,
   updateJobStatus,
@@ -156,11 +160,18 @@ export default function App() {
   const [adminUser, setAdminUser] = useState<AdminUserInfo | null>(null)
 
   // Login Form State
+  const [authMode, setAuthMode] = useState<'signin' | 'change' | 'setup'>('signin')
   const [email, setEmail] = useState<string>('')
   const [password, setPassword] = useState<string>('')
+  const [newPassword, setNewPassword] = useState<string>('')
+  const [confirmPassword, setConfirmPassword] = useState<string>('')
+  const [setupKey, setSetupKey] = useState<string>('')
+  const [adminName, setAdminName] = useState<string>('')
   const [showPassword, setShowPassword] = useState<boolean>(false)
   const [loginError, setLoginError] = useState<string>('')
+  const [loginSuccess, setLoginSuccess] = useState<string>('')
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
+  const [showAccountModal, setShowAccountModal] = useState<boolean>(false)
 
   // Dashboard Data State
   const [activeTab, setActiveTab] = useState<AdminTab>('members')
@@ -595,6 +606,42 @@ export default function App() {
             </div>
           )}
 
+          {loginSuccess && (
+            <div className="mb-4 p-3.5 rounded-xl bg-[#DCFCE7] border border-[#15803D]/30 text-[#14532D] text-xs font-bold flex items-start gap-2">
+              <CheckCircle className="w-4 h-4 shrink-0 text-[#15803D] mt-0.5" />
+              <span>{loginSuccess}</span>
+            </div>
+          )}
+
+          {/* Auth Mode Switcher */}
+          <div className="grid grid-cols-3 gap-1.5 bg-[#F1F5F9] p-1 rounded-xl mb-4">
+            {(
+              [
+                { id: 'signin' as const, label: 'உள்நுழைக' },
+                { id: 'change' as const, label: 'பாஸ்வேர்டு மாற்று' },
+                { id: 'setup' as const, label: 'Set / Forgot' },
+              ] as const
+            ).map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => {
+                  setAuthMode(m.id)
+                  setLoginError('')
+                  setLoginSuccess('')
+                }}
+                className={`py-2 px-2 rounded-lg text-[11px] font-extrabold transition-colors cursor-pointer ${
+                  authMode === m.id
+                    ? 'bg-[#14532D] text-white shadow-xs'
+                    : 'text-[#475569] hover:text-[#14532D]'
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+
+          {authMode === 'signin' && (
           <form onSubmit={(e) => void handleLogin(e)} className="space-y-4">
             <div>
               <label className="block text-xs font-bold text-[#1E293B] uppercase mb-1.5">
@@ -662,6 +709,207 @@ export default function App() {
               )}
             </button>
           </form>
+          )}
+
+          {authMode === 'change' && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                setLoginError('')
+                setLoginSuccess('')
+                if (newPassword !== confirmPassword) {
+                  setLoginError('புதிய கடவுச்சொல் பொருந்தவில்லை (Passwords do not match).')
+                  return
+                }
+                setIsSubmitting(true)
+                void changeAdminPassword({
+                  email: email.trim(),
+                  currentPassword: password,
+                  newPassword,
+                })
+                  .then(() => {
+                    setPassword('')
+                    setNewPassword('')
+                    setConfirmPassword('')
+                    setLoginSuccess('கடவுச்சொல் மாற்றப்பட்டது! இப்போது உள்நுழையலாம்.')
+                    setAuthMode('signin')
+                  })
+                  .catch((err) => {
+                    setLoginError(err instanceof Error ? err.message : 'Failed to update password.')
+                  })
+                  .finally(() => setIsSubmitting(false))
+              }}
+              className="space-y-3"
+            >
+              <div>
+                <label className="block text-xs font-bold text-[#1E293B] uppercase mb-1">
+                  நிர்வாக மின்னஞ்சல் (Email) *
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="admin@kurumbar.org"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#CBD5E1] text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#1E293B] uppercase mb-1">
+                  தற்போதைய கடவுச்சொல் (Current Password) *
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#CBD5E1] text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#1E293B] uppercase mb-1">
+                  புதிய கடவுச்சொல் (New Password) *
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#CBD5E1] text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#1E293B] uppercase mb-1">
+                  உறுதிப்படுத்தவும் (Confirm New Password) *
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#CBD5E1] text-sm"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="w-full min-h-[44px] py-3 bg-[#15803D] hover:bg-[#14532D] text-white font-bold text-sm rounded-xl cursor-pointer disabled:opacity-50"
+              >
+                {isSubmitting ? 'மாற்றப்படுகிறது...' : 'கடவுச்சொல்லை மாற்று (Change Password)'}
+              </button>
+            </form>
+          )}
+
+          {authMode === 'setup' && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                setLoginError('')
+                setLoginSuccess('')
+                if (newPassword !== confirmPassword) {
+                  setLoginError('புதிய கடவுச்சொல் பொருந்தவில்லை (Passwords do not match).')
+                  return
+                }
+                setIsSubmitting(true)
+                void setupOrResetAdminPassword({
+                  email: email.trim(),
+                  name: adminName.trim() || undefined,
+                  newPassword,
+                  setupKey: setupKey.trim() || undefined,
+                })
+                  .then(() => {
+                    setPassword('')
+                    setNewPassword('')
+                    setConfirmPassword('')
+                    setSetupKey('')
+                    setLoginSuccess('கடவுச்சொல் அமைக்கப்பட்டது! இப்போது உள்நுழையலாம்.')
+                    setAuthMode('signin')
+                  })
+                  .catch((err) => {
+                    setLoginError(err instanceof Error ? err.message : 'Failed to set password.')
+                  })
+                  .finally(() => setIsSubmitting(false))
+              }}
+              className="space-y-3"
+            >
+              <p className="text-[11px] text-[#64748B]">
+                முதல் முறை அமைப்பிற்கு Setup Key தேவையில்லை. ஏற்கனவே நிர்வாகி இருந்தால், மறந்த கடவுச்சொல்லை மாற்ற Server Setup Key உள்ளிடவும்.
+              </p>
+              <div>
+                <label className="block text-xs font-bold text-[#1E293B] uppercase mb-1">
+                  நிர்வாக மின்னஞ்சல் (Email) *
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="admin@kurumbar.org"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#CBD5E1] text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#1E293B] uppercase mb-1">
+                  பெயர் (Name - விருப்பம்)
+                </label>
+                <input
+                  type="text"
+                  value={adminName}
+                  onChange={(e) => setAdminName(e.target.value)}
+                  placeholder="Kurumbar Admin"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#CBD5E1] text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#1E293B] uppercase mb-1">
+                  புதிய கடவுச்சொல் (New Password, 8+ chars) *
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#CBD5E1] text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#1E293B] uppercase mb-1">
+                  உறுதிப்படுத்தவும் (Confirm Password) *
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#CBD5E1] text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#1E293B] uppercase mb-1">
+                  Admin Setup Key (if resetting existing)
+                </label>
+                <input
+                  type="password"
+                  value={setupKey}
+                  onChange={(e) => setSetupKey(e.target.value)}
+                  placeholder="ADMIN_SETUP_KEY"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#CBD5E1] text-sm"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="w-full min-h-[44px] py-3 bg-[#14532D] hover:bg-[#15803D] text-white font-bold text-sm rounded-xl cursor-pointer disabled:opacity-50"
+              >
+                {isSubmitting ? 'சேமிக்கப்படுகிறது...' : 'கடவுச்சொல்லை அமை (Set / Reset Password)'}
+              </button>
+            </form>
+          )}
 
           <div className="mt-6 pt-4 border-t border-[#E2E8F0] text-center">
             <a
@@ -742,6 +990,16 @@ export default function App() {
                 <span className="text-xs font-bold text-[#1E293B] block">{adminUser?.name}</span>
                 <span className="text-[10px] text-[#64748B] block font-mono">{adminUser?.email}</span>
               </div>
+
+              <button
+                type="button"
+                onClick={() => setShowAccountModal(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-[#FEF9C3] text-[#14532D] hover:bg-[#FACC15] border border-[#FACC15] transition-colors cursor-pointer"
+                title="Change Password & Manage Admins"
+              >
+                <KeyRound className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">பாஸ்வேர்டு</span>
+              </button>
 
               <button
                 type="button"
@@ -1894,6 +2152,15 @@ export default function App() {
           />
         )}
       </main>
+
+      {/* Account & Password Modal */}
+      {showAccountModal && adminUser && (
+        <AdminAccountModal
+          adminUser={adminUser}
+          onClose={() => setShowAccountModal(false)}
+          onShowToast={showToast}
+        />
+      )}
 
       {/* Member Details Modal */}
       {selectedMember && (

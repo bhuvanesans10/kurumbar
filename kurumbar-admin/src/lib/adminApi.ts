@@ -4,7 +4,16 @@ const TOKEN_STORAGE_KEY = 'kurumbar_admin_jwt'
 
 export function getApiBaseUrl(): string {
   const configured = (import.meta.env.VITE_API_URL as string | undefined)?.trim()
-  return (configured || 'http://localhost:3005/api').replace(/\/+$/, '')
+  if (configured) {
+    return configured.replace(/\/+$/, '')
+  }
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname
+    if (host !== 'localhost' && host !== '127.0.0.1') {
+      return 'https://api.kurumbar.org/api'
+    }
+  }
+  return 'http://localhost:3005/api'
 }
 
 export function getStoredAdminToken(): string | null {
@@ -404,5 +413,62 @@ export async function updateAd(
 export async function deleteAd(id: string): Promise<{ deleted: boolean; id: string }> {
   return apiRequest<{ deleted: boolean; id: string }>(`/ads/${encodeURIComponent(id)}`, {
     method: 'DELETE',
+  })
+}
+
+export async function setupOrResetAdminPassword(payload: {
+  email: string
+  name?: string
+  newPassword: string
+  setupKey?: string
+}): Promise<{ success: boolean; message: string; admin: AdminUserInfo }> {
+  return apiRequest<{ success: boolean; message: string; admin: AdminUserInfo }>(
+    '/auth/admin/setup-password',
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+    false,
+  )
+}
+
+export async function changeAdminPassword(payload: {
+  email: string
+  currentPassword: string
+  newPassword: string
+}): Promise<{ success: boolean; message: string }> {
+  return apiRequest<{ success: boolean; message: string }>(
+    '/auth/admin/change-password',
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+    false,
+  )
+}
+
+export interface ApiAdminUserSummary {
+  id: string
+  email: string
+  name: string
+  role: 'SUPER_ADMIN' | 'MODERATOR'
+  isActive: boolean
+  lastLoginAt?: string | null
+  createdAt: string
+}
+
+export async function fetchAdminUsers(): Promise<ApiAdminUserSummary[]> {
+  return apiRequest<ApiAdminUserSummary[]>('/auth/admin/users')
+}
+
+export async function createAdminUser(payload: {
+  email: string
+  name: string
+  password: string
+  role: 'SUPER_ADMIN' | 'MODERATOR'
+}): Promise<ApiAdminUserSummary> {
+  return apiRequest<ApiAdminUserSummary>('/auth/admin/users', {
+    method: 'POST',
+    body: JSON.stringify(payload),
   })
 }
