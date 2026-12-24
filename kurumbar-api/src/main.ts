@@ -12,7 +12,7 @@ import {
 import { AppLogger } from "./common/logger/app-logger";
 import { traceStore } from "./common/logger/trace-store";
 import { shouldExcludeLogByUrl } from "./common/logger/logger-exclusion.config";
-import { createId as createCuid } from "@paralleldrive/cuid2";
+import { randomUUID as createCuid } from "crypto";
 import { jsonDepthExceeds } from "./util/json-depth";
 import {
   FastifyAdapter,
