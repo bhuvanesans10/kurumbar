@@ -69,15 +69,19 @@ async function main(
 
   const configService = app.get(ConfigService);
   const globalAppPrefix =
-    configService.get<string>("GLOBAL_APP_PREFIX") ?? "api";
+    configService.get<string>("GLOBAL_APP_PREFIX")?.trim() || "api";
 
-  const isSwaggerValue = configService.get<string>("IS_SWAGGER");
-  const corsEnvValue = configService.get<string>("CORS_ENV");
-  const cookieSignSecretValue = configService.get<string>("COOKIE_SIGN_SECRET");
-  const primaryDbUrl = configService.get<string>("POSTGRES_PRIMARY_DB_URL");
-  const readReplicaDbUrl = configService.get<string>(
-    "POSTGRES_READ_REPLICA_DB_URL",
-  );
+  const isSwaggerValue = configService.get<string>("IS_SWAGGER")?.trim();
+  const corsEnvValue = configService.get<string>("CORS_ENV")?.trim();
+  const cookieSignSecretValue = configService
+    .get<string>("COOKIE_SIGN_SECRET")
+    ?.trim();
+  const primaryDbUrl = configService
+    .get<string>("POSTGRES_PRIMARY_DB_URL")
+    ?.trim();
+  const readReplicaDbUrl = configService
+    .get<string>("POSTGRES_READ_REPLICA_DB_URL")
+    ?.trim();
 
   if (!isSwaggerValue) {
     throw new InternalServerErrorException(
