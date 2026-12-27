@@ -991,6 +991,17 @@ export default function App() {
                 <span className="text-[10px] text-[#64748B] block font-mono">{adminUser?.email}</span>
               </div>
 
+              <a
+                href="https://wa.me/917305347667?text=%E0%AE%B5%E0%AE%A3%E0%AE%95%E0%AF%8D%E0%AE%95%E0%AE%AE%E0%AF%8D%2C%20%E0%AE%95%E0%AF%81%E0%AE%B1%E0%AF%81%E0%AE%AE%E0%AF%8D%E0%AE%AA%E0%AE%B0%E0%AF%8D%20%E0%AE%A8%E0%AE%BF%E0%AE%B0%E0%AF%8D%E0%AE%B5%E0%AE%BE%E0%AE%95%E0%AE%AA%E0%AF%8D%20%E0%AE%AA%E0%AE%B2%E0%AE%95%E0%AF%88%20%E0%AE%B5%E0%AE%BF%E0%AE%A9%E0%AE%B5%E0%AE%B2%E0%AF%8D"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-[#16A34A] text-white hover:bg-[#15803D] transition-colors"
+                title="WhatsApp Official Support (+91 73053 47667)"
+              >
+                <MessageSquare className="w-3.5 h-3.5" />
+                <span className="hidden lg:inline">WhatsApp</span>
+              </a>
+
               <button
                 type="button"
                 onClick={() => setShowAccountModal(true)}
@@ -2062,6 +2073,28 @@ export default function App() {
                       >
                         <PhoneCall className="w-3.5 h-3.5 text-[#15803D]" />
                         <span>அழைக்க</span>
+                      </a>
+                      <a
+                        href={`https://wa.me/917305347667?text=${encodeURIComponent(
+                          `குறும்பர் நிர்வாக வினவல்:\nபெயர்: ${enq.name}\nகைபேசி: ${enq.mobile}\nமாவட்டம்: ${enq.district}\nபொருள்: ${enq.subject}\nசெய்தி: ${enq.message}`,
+                        )}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-bold"
+                      >
+                        <MessageSquare className="w-3.5 h-3.5" />
+                        <span>WhatsApp (+91 73053 47667)</span>
+                      </a>
+                      <a
+                        href={`https://wa.me/91${enq.mobile.replace(/\D/g, '').slice(-10)}?text=${encodeURIComponent(
+                          `வணக்கம் ${enq.name}, குறும்பர் சமுதாய நல வாரியம் சார்பாக உங்கள் "${enq.subject}" வினவலுக்கு தொடர்பு கொள்கிறோம்.`,
+                        )}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold"
+                      >
+                        <MessageSquare className="w-3.5 h-3.5" />
+                        <span>பயனருக்கு WhatsApp</span>
                       </a>
                       {enq.status !== 'IN_PROGRESS' && (
                         <button
