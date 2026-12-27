@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, Noto_Sans_Tamil } from "next/font/google";
+import FloatingWhatsAppButton from "@/components/FloatingWhatsAppButton";
 import "./globals.css";
 
 const inter = Inter({
@@ -52,6 +53,7 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col bg-[#FAFAF5] text-[#1E293B]">
         {children}
+        <FloatingWhatsAppButton />
       </body>
     </html>
   );

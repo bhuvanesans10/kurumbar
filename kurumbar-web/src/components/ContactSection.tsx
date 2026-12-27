@@ -10,8 +10,11 @@ import {
   Building,
   AlertTriangle,
   RotateCw,
+  MessageCircle,
 } from "lucide-react";
 import { TN_DISTRICTS_DATA } from "@/data/mockData";
+import { getPublicApiBaseUrl } from "@/lib/apiConfig";
+import { buildKurumbarWhatsAppUrl } from "@/components/FloatingWhatsAppButton";
 
 interface ContactProps {
   lang: "ta" | "en";
@@ -79,9 +82,7 @@ export default function ContactSection({ lang }: ContactProps) {
     setIsSubmitting(true);
 
     try {
-      const apiUrl = (
-        process.env.NEXT_PUBLIC_API_URL || "http://localhost:3005/api"
-      ).replace(/\/+$/, "");
+      const apiUrl = getPublicApiBaseUrl();
       const res = await fetch(`${apiUrl}/contact`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -180,6 +181,15 @@ export default function ContactSection({ lang }: ContactProps) {
                     தலைமைச் செயலகம்: <strong className="text-[#14532D]">+91 73053 47667</strong><br />
                     வரன் &amp; சேவை மையம்: <strong className="text-[#14532D]">+91 73053 47667</strong>
                   </p>
+                  <a
+                    href={buildKurumbarWhatsAppUrl()}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 mt-2 px-3 py-1.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-extrabold transition-colors"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" />
+                    <span>WhatsApp: +91 73053 47667</span>
+                  </a>
                 </div>
               </div>
 
@@ -245,16 +255,33 @@ export default function ContactSection({ lang }: ContactProps) {
                       ? "நன்றி. உங்களது கோரிக்கை எங்களது சமுதாய உதவி மையத்தில் சேமிக்கப்பட்டுள்ளது. விரைவில் தங்களை தொடர்பு கொள்வோம்."
                       : "Thank you. Your enquiry has been saved to our community support desk and our coordinator will contact you soon."}
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSubmitted(false);
-                      setTicketId("");
-                    }}
-                    className="text-xs font-bold text-[#15803D] underline mt-2 cursor-pointer"
-                  >
-                    {isTa ? "மற்றொரு செய்தி அனுப்ப" : "Send another message"}
-                  </button>
+                  <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+                    <a
+                      href={buildKurumbarWhatsAppUrl(
+                        `குறும்பர் இணையதள வினவல்${ticketId ? ` (${ticketId})` : ""}: விரைவான உதவி தேவை.`,
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-extrabold shadow-xs"
+                    >
+                      <MessageCircle className="w-4 h-4" />
+                      <span>
+                        {isTa
+                          ? "WhatsApp-ல் உடனே அனுப்ப (+91 73053 47667)"
+                          : "Send via WhatsApp (+91 73053 47667)"}
+                      </span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSubmitted(false);
+                        setTicketId("");
+                      }}
+                      className="text-xs font-bold text-[#15803D] underline cursor-pointer"
+                    >
+                      {isTa ? "மற்றொரு செய்தி அனுப்ப" : "Send another message"}
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
