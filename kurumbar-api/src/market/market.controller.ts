@@ -19,6 +19,7 @@ import {
 } from "@nestjs/swagger";
 import { MarketService } from "./market.service";
 import { CreateProductDto } from "./dto/create-product.dto";
+import { UpdateProductDto } from "./dto/update-product.dto";
 import { UpdateProductStatusDto } from "./dto/update-product-status.dto";
 import { QueryMarketDto } from "./dto/query-market.dto";
 import { Public } from "src/decorators/public.decorator";
@@ -57,6 +58,14 @@ export class MarketController {
   @ApiOperation({ summary: "Get product details by ID" })
   async findOne(@Param("id") id: string) {
     return this.marketService.findById(id);
+  }
+
+  @Patch(":id")
+  @ApiBearerAuth()
+  @Roles("SUPER_ADMIN", "MODERATOR")
+  @ApiOperation({ summary: "Edit marketplace listing details (Admin only)" })
+  async update(@Param("id") id: string, @Body() dto: UpdateProductDto) {
+    return this.marketService.update(id, dto);
   }
 
   @Patch(":id/status")

@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException, Logger } from "@nestjs/common";
 import { PrismaService } from "src/prisma/prisma.service";
 import { CreateJobDto } from "./dto/create-job.dto";
+import { UpdateJobDto } from "./dto/update-job.dto";
 import { QueryJobsDto } from "./dto/query-jobs.dto";
 import { JobStatus, JobType } from "src/prisma/generated/enums";
 import { Prisma } from "src/prisma/generated/client";
@@ -101,6 +102,17 @@ export class JobsService {
     }
 
     return job;
+  }
+
+  async update(id: string, dto: UpdateJobDto) {
+    await this.findById(id);
+    const data = Object.fromEntries(
+      Object.entries(dto).filter(([, v]) => v !== undefined),
+    );
+    return this.prisma.jobPosting.update({
+      where: { id },
+      data,
+    });
   }
 
   async updateStatus(id: string, status: JobStatus) {

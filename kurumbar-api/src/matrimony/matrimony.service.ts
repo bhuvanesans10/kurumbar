@@ -9,6 +9,7 @@ import {
 import * as crypto from "crypto";
 import { PrismaService } from "src/prisma/prisma.service";
 import { CreateMatrimonyDto } from "./dto/create-matrimony.dto";
+import { UpdateMatrimonyDto } from "./dto/update-matrimony.dto";
 import { QueryMatrimonyDto } from "./dto/query-matrimony.dto";
 import { UpdateMatrimonyHoroscopeDto } from "./dto/update-matrimony-horoscope.dto";
 import { Gender, MatrimonyStatus } from "src/prisma/generated/enums";
@@ -450,6 +451,30 @@ export class MatrimonyService {
     });
 
     this.logger.log(`Updated horoscope for profile ${updated.profileId}`);
+    return this.serializeProfile(updated);
+  }
+
+  async update(
+    id: string,
+    dto: UpdateMatrimonyDto,
+  ): Promise<SerializedMatrimonyProfile> {
+    const existing = await this.findRawByIdOrProfileId(id);
+    const { rasiChart, navamsamChart, ...rest } = dto;
+    const data: Prisma.MatrimonyProfileUpdateInput = Object.fromEntries(
+      Object.entries(rest).filter(([, v]) => v !== undefined),
+    );
+    if (rasiChart !== undefined) {
+      data.rasiChart = this.normalizeChartInput(rasiChart) ?? Prisma.JsonNull;
+    }
+    if (navamsamChart !== undefined) {
+      data.navamsamChart =
+        this.normalizeChartInput(navamsamChart) ?? Prisma.JsonNull;
+    }
+    const updated = await this.prisma.matrimonyProfile.update({
+      where: { id: existing.id },
+      data,
+    });
+    this.logger.log(`Updated matrimony profile ${updated.profileId}`);
     return this.serializeProfile(updated);
   }
 

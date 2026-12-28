@@ -68,4 +68,15 @@ export class ContactService {
       data: { status },
     });
   }
+
+  async remove(id: string) {
+    const existing = await this.prisma.contactEnquiry.findUnique({
+      where: { id },
+    });
+    if (!existing) {
+      throw new NotFoundException(`Contact enquiry "${id}" was not found.`);
+    }
+    await this.prisma.contactEnquiry.delete({ where: { id } });
+    return { deleted: true, id };
+  }
 }

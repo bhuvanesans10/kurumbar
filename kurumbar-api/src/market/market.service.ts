@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException, Logger } from "@nestjs/common";
 import { PrismaService } from "src/prisma/prisma.service";
 import { CreateProductDto } from "./dto/create-product.dto";
+import { UpdateProductDto } from "./dto/update-product.dto";
 import { QueryMarketDto } from "./dto/query-market.dto";
 import { ProductStatus } from "src/prisma/generated/enums";
 import { Prisma } from "src/prisma/generated/client";
@@ -111,6 +112,17 @@ export class MarketService {
     }
 
     return product;
+  }
+
+  async update(id: string, dto: UpdateProductDto) {
+    await this.findById(id);
+    const data = Object.fromEntries(
+      Object.entries(dto).filter(([, v]) => v !== undefined),
+    );
+    return this.prisma.marketProduct.update({
+      where: { id },
+      data,
+    });
   }
 
   async updateStatus(id: string, status: ProductStatus) {

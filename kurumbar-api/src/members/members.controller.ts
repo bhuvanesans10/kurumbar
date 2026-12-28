@@ -21,6 +21,7 @@ import {
 } from "@nestjs/swagger";
 import { MembersService } from "./members.service";
 import { CreateMemberDto } from "./dto/create-member.dto";
+import { UpdateMemberDto } from "./dto/update-member.dto";
 import { UpdateMemberStatusDto } from "./dto/update-member-status.dto";
 import { QueryMembersDto } from "./dto/query-members.dto";
 import { Public } from "src/decorators/public.decorator";
@@ -95,6 +96,14 @@ export class MembersController {
   @ApiOperation({ summary: "Get member details by database ID (Admin only)" })
   async findOne(@Param("id") id: string) {
     return this.membersService.findById(id);
+  }
+
+  @Patch(":id")
+  @ApiBearerAuth()
+  @Roles("SUPER_ADMIN", "MODERATOR")
+  @ApiOperation({ summary: "Edit member details (Admin only)" })
+  async update(@Param("id") id: string, @Body() dto: UpdateMemberDto) {
+    return this.membersService.update(id, dto);
   }
 
   @Patch(":id/status")

@@ -8,6 +8,7 @@ import * as crypto from "crypto";
 import { Prisma } from "src/prisma/generated/client";
 import { PrismaService } from "src/prisma/prisma.service";
 import { CreateMemberDto } from "./dto/create-member.dto";
+import { UpdateMemberDto } from "./dto/update-member.dto";
 import { QueryMembersDto } from "./dto/query-members.dto";
 import { MemberStatus, Gender } from "src/prisma/generated/enums";
 import { validateMediaUrl } from "src/common/utils/media-url.util";
@@ -268,6 +269,19 @@ export class MembersService {
 
   async findByMembershipId(membershipId: string) {
     return this.findPublicVerificationByMembershipId(membershipId);
+  }
+
+  async update(id: string, dto: UpdateMemberDto) {
+    await this.findById(id);
+    const data = Object.fromEntries(
+      Object.entries(dto).filter(([, v]) => v !== undefined),
+    );
+    const updated = await this.prisma.member.update({
+      where: { id },
+      data,
+    });
+    this.logger.log(`Updated member ${id}`);
+    return updated;
   }
 
   async updateStatus(id: string, status: MemberStatus) {

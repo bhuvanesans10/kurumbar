@@ -19,6 +19,7 @@ import {
 } from "@nestjs/swagger";
 import { MatrimonyService } from "./matrimony.service";
 import { CreateMatrimonyDto } from "./dto/create-matrimony.dto";
+import { UpdateMatrimonyDto } from "./dto/update-matrimony.dto";
 import { UpdateMatrimonyStatusDto } from "./dto/update-matrimony-status.dto";
 import { UpdateMatrimonyHoroscopeDto } from "./dto/update-matrimony-horoscope.dto";
 import { QueryMatrimonyDto } from "./dto/query-matrimony.dto";
@@ -93,6 +94,14 @@ export class MatrimonyController {
       dto,
       isAdminRole(req?.user?.role),
     );
+  }
+
+  @Patch(":id")
+  @ApiBearerAuth()
+  @Roles("SUPER_ADMIN", "MODERATOR")
+  @ApiOperation({ summary: "Edit matrimony profile details (Admin only)" })
+  async update(@Param("id") id: string, @Body() dto: UpdateMatrimonyDto) {
+    return this.matrimonyService.update(id, dto);
   }
 
   @Patch(":id/status")

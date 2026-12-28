@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -57,5 +58,13 @@ export class ContactController {
     @Body() dto: UpdateEnquiryStatusDto,
   ) {
     return this.contactService.updateStatus(id, dto.status);
+  }
+
+  @Delete(":id")
+  @ApiBearerAuth()
+  @Roles("SUPER_ADMIN", "MODERATOR")
+  @ApiOperation({ summary: "Delete a contact enquiry (Admin only)" })
+  async remove(@Param("id") id: string) {
+    return this.contactService.remove(id);
   }
 }

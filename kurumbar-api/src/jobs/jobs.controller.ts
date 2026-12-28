@@ -19,6 +19,7 @@ import {
 } from "@nestjs/swagger";
 import { JobsService } from "./jobs.service";
 import { CreateJobDto } from "./dto/create-job.dto";
+import { UpdateJobDto } from "./dto/update-job.dto";
 import { UpdateJobStatusDto } from "./dto/update-job-status.dto";
 import { QueryJobsDto } from "./dto/query-jobs.dto";
 import { Public } from "src/decorators/public.decorator";
@@ -57,6 +58,14 @@ export class JobsController {
   @ApiOperation({ summary: "Get job details by ID" })
   async findOne(@Param("id") id: string) {
     return this.jobsService.findById(id);
+  }
+
+  @Patch(":id")
+  @ApiBearerAuth()
+  @Roles("SUPER_ADMIN", "MODERATOR")
+  @ApiOperation({ summary: "Edit job posting details (Admin only)" })
+  async update(@Param("id") id: string, @Body() dto: UpdateJobDto) {
+    return this.jobsService.update(id, dto);
   }
 
   @Patch(":id/status")
