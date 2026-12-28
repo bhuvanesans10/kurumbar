@@ -216,6 +216,42 @@ model ShopAdvertisement {
   @@map("shop_advertisements")
 }
 
+model OtpChallenge {
+  id              String   @id @default(cuid())
+  storeKey        String   @unique
+  mobile          String
+  purpose         String
+  otpHash         String
+  expiresAt       DateTime
+  resendAllowedAt DateTime
+  attempts        Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([mobile])
+  @@index([expiresAt])
+  @@map("otp_challenges")
+}
+
+model OtpDailyQuota {
+  mobile    String   @id
+  count     Int      @default(1)
+  resetAt   DateTime
+  updatedAt DateTime @updatedAt
+
+  @@index([resetAt])
+  @@map("otp_daily_quotas")
+}
+
+model OtpConsumedToken {
+  jti       String   @id
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
+  @@map("otp_consumed_tokens")
+}
+
 // ============================================================================
 // ENUMS (keep all enums in this lower section, after all models)
 // ============================================================================

@@ -49,7 +49,7 @@ export class MembersController {
     @Body() createMemberDto: CreateMemberDto,
     @Headers("x-otp-verification-token") verificationToken?: string,
   ) {
-    this.otpService.verifyAndConsumeVerificationToken(
+    await this.otpService.verifyAndConsumeVerificationToken(
       verificationToken,
       createMemberDto.mobile,
       "REGISTRATION",

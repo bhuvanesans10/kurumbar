@@ -6,7 +6,6 @@ import {
   Injectable,
   InternalServerErrorException,
   Logger,
-  OnModuleDestroy,
   UnauthorizedException,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
@@ -17,19 +16,6 @@ import { SendOtpDto } from "./dto/send-otp.dto";
 import { VerifyOtpDto } from "./dto/verify-otp.dto";
 
 export type OtpPurpose = "REGISTRATION" | "LOGIN";
-
-interface StoredOtpRecord {
-  otpHash: string;
-  expiresAt: number;
-  resendAllowedAt: number;
-  attempts: number;
-  purpose: OtpPurpose;
-}
-
-interface DailySendRecord {
-  count: number;
-  resetAt: number;
-}
 
 export interface SendOtpResponse {
   success: boolean;
@@ -57,11 +43,8 @@ const ALLOWED_SMS_PROVIDERS = new Set([
 ]);
 
 @Injectable()
-export class OtpService implements OnModuleDestroy {
+export class OtpService {
   private readonly logger = new Logger(OtpService.name);
-  private readonly store = new Map<string, StoredOtpRecord>();
-  private readonly dailySendTracker = new Map<string, DailySendRecord>();
-  private readonly usedVerificationTokens = new Set<string>();
   private readonly signingSecret: string;
   private readonly smsProvider: string;
   private readonly allowDevPreview: boolean;
@@ -173,12 +156,6 @@ export class OtpService implements OnModuleDestroy {
     }
   }
 
-  onModuleDestroy(): void {
-    this.store.clear();
-    this.dailySendTracker.clear();
-    this.usedVerificationTokens.clear();
-  }
-
   private storeKey(mobile: string, purpose: OtpPurpose): string {
     return `${purpose}:${mobile}`;
   }
@@ -201,11 +178,11 @@ export class OtpService implements OnModuleDestroy {
     return `${Buffer.from(payload, "utf8").toString("base64url")}.${sig}`;
   }
 
-  verifyAndConsumeVerificationToken(
+  async verifyAndConsumeVerificationToken(
     token: string | undefined,
     expectedMobile: string,
     expectedPurpose: OtpPurpose,
-  ): void {
+  ): Promise<void> {
     const trimmed = token?.trim();
     if (!trimmed) {
       throw new UnauthorizedException(
@@ -258,35 +235,33 @@ export class OtpService implements OnModuleDestroy {
       );
     }
 
-    if (this.usedVerificationTokens.has(jti)) {
+    try {
+      await this.prisma.otpConsumedToken.create({
+        data: {
+          jti,
+          expiresAt: new Date(exp),
+        },
+      });
+    } catch {
       throw new UnauthorizedException(
         "OTP verification token has already been used.",
       );
     }
-
-    if (this.usedVerificationTokens.size >= OtpService.MAX_STORE_ENTRIES) {
-      this.usedVerificationTokens.clear();
-    }
-    this.usedVerificationTokens.add(jti);
   }
 
-  private pruneExpired(now: number): void {
-    for (const [key, rec] of this.store.entries()) {
-      if (rec.expiresAt <= now) {
-        this.store.delete(key);
-      }
-    }
-    for (const [mobile, rec] of this.dailySendTracker.entries()) {
-      if (rec.resetAt <= now) {
-        this.dailySendTracker.delete(mobile);
-      }
-    }
-    if (this.store.size >= OtpService.MAX_STORE_ENTRIES) {
-      const oldestKey = this.store.keys().next().value;
-      if (oldestKey) {
-        this.store.delete(oldestKey);
-      }
-    }
+  private async pruneExpired(now: number): Promise<void> {
+    const nowDate = new Date(now);
+    await Promise.all([
+      this.prisma.otpChallenge.deleteMany({
+        where: { expiresAt: { lte: nowDate } },
+      }),
+      this.prisma.otpDailyQuota.deleteMany({
+        where: { resetAt: { lte: nowDate } },
+      }),
+      this.prisma.otpConsumedToken.deleteMany({
+        where: { expiresAt: { lte: nowDate } },
+      }),
+    ]);
   }
 
   private maskMobile(mobile: string): string {
@@ -407,12 +382,16 @@ export class OtpService implements OnModuleDestroy {
     const purpose: OtpPurpose = dto.purpose ?? "REGISTRATION";
     const now = Date.now();
 
-    this.pruneExpired(now);
+    await this.pruneExpired(now);
 
     const key = this.storeKey(mobile, purpose);
-    const existingOtp = this.store.get(key);
-    if (existingOtp && existingOtp.resendAllowedAt > now) {
-      const waitSeconds = Math.ceil((existingOtp.resendAllowedAt - now) / 1000);
+    const existingOtp = await this.prisma.otpChallenge.findUnique({
+      where: { storeKey: key },
+    });
+    if (existingOtp && existingOtp.resendAllowedAt.getTime() > now) {
+      const waitSeconds = Math.ceil(
+        (existingOtp.resendAllowedAt.getTime() - now) / 1000,
+      );
       throw new HttpException(
         {
           statusCode: HttpStatus.TOO_MANY_REQUESTS,
@@ -422,10 +401,12 @@ export class OtpService implements OnModuleDestroy {
       );
     }
 
-    const daily = this.dailySendTracker.get(mobile);
+    const daily = await this.prisma.otpDailyQuota.findUnique({
+      where: { mobile },
+    });
     if (
       daily &&
-      daily.resetAt > now &&
+      daily.resetAt.getTime() > now &&
       daily.count >= OtpService.MAX_DAILY_SENDS_PER_MOBILE
     ) {
       throw new HttpException(
@@ -453,21 +434,48 @@ export class OtpService implements OnModuleDestroy {
     const otp = crypto.randomInt(100000, 1000000).toString();
     const deliveryMode = await this.dispatchSms(mobile, otp);
 
-    this.store.set(key, {
-      otpHash: this.hashOtp(mobile, purpose, otp),
-      expiresAt: now + OtpService.OTP_TTL_MS,
-      resendAllowedAt: now + OtpService.RESEND_COOLDOWN_MS,
-      attempts: 0,
-      purpose,
+    const otpHash = this.hashOtp(mobile, purpose, otp);
+    const expiresAt = new Date(now + OtpService.OTP_TTL_MS);
+    const resendAllowedAt = new Date(now + OtpService.RESEND_COOLDOWN_MS);
+
+    await this.prisma.otpChallenge.upsert({
+      where: { storeKey: key },
+      create: {
+        storeKey: key,
+        mobile,
+        purpose,
+        otpHash,
+        expiresAt,
+        resendAllowedAt,
+        attempts: 0,
+      },
+      update: {
+        otpHash,
+        expiresAt,
+        resendAllowedAt,
+        attempts: 0,
+      },
     });
 
-    if (!daily || daily.resetAt <= now) {
-      this.dailySendTracker.set(mobile, {
-        count: 1,
-        resetAt: now + 24 * 60 * 60 * 1000,
+    const nextResetAt = new Date(now + 24 * 60 * 60 * 1000);
+    if (!daily || daily.resetAt.getTime() <= now) {
+      await this.prisma.otpDailyQuota.upsert({
+        where: { mobile },
+        create: {
+          mobile,
+          count: 1,
+          resetAt: nextResetAt,
+        },
+        update: {
+          count: 1,
+          resetAt: nextResetAt,
+        },
       });
     } else {
-      daily.count += 1;
+      await this.prisma.otpDailyQuota.update({
+        where: { mobile },
+        data: { count: { increment: 1 } },
+      });
     }
 
     const response: SendOtpResponse = {
@@ -495,20 +503,33 @@ export class OtpService implements OnModuleDestroy {
     const now = Date.now();
 
     let resolvedKey: string | null = null;
-    let record: StoredOtpRecord | undefined;
+    let record: {
+      storeKey: string;
+      otpHash: string;
+      expiresAt: Date;
+      attempts: number;
+      purpose: string;
+    } | null = null;
 
     if (dto.purpose) {
       resolvedKey = this.storeKey(mobile, dto.purpose);
-      record = this.store.get(resolvedKey);
+      record = await this.prisma.otpChallenge.findUnique({
+        where: { storeKey: resolvedKey },
+      });
     } else {
       const regKey = this.storeKey(mobile, "REGISTRATION");
       const loginKey = this.storeKey(mobile, "LOGIN");
-      if (this.store.has(regKey)) {
+      const candidates = await this.prisma.otpChallenge.findMany({
+        where: { storeKey: { in: [regKey, loginKey] } },
+      });
+      const regRecord = candidates.find((c) => c.storeKey === regKey);
+      const loginRecord = candidates.find((c) => c.storeKey === loginKey);
+      if (regRecord) {
         resolvedKey = regKey;
-        record = this.store.get(regKey);
-      } else if (this.store.has(loginKey)) {
+        record = regRecord;
+      } else if (loginRecord) {
         resolvedKey = loginKey;
-        record = this.store.get(loginKey);
+        record = loginRecord;
       }
     }
 
@@ -518,15 +539,19 @@ export class OtpService implements OnModuleDestroy {
       );
     }
 
-    if (record.expiresAt <= now) {
-      this.store.delete(resolvedKey);
+    if (record.expiresAt.getTime() <= now) {
+      await this.prisma.otpChallenge.deleteMany({
+        where: { storeKey: resolvedKey },
+      });
       throw new BadRequestException(
         "OTP has expired. Please request a new OTP.",
       );
     }
 
     if (record.attempts >= OtpService.MAX_ATTEMPTS) {
-      this.store.delete(resolvedKey);
+      await this.prisma.otpChallenge.deleteMany({
+        where: { storeKey: resolvedKey },
+      });
       throw new HttpException(
         {
           statusCode: HttpStatus.TOO_MANY_REQUESTS,
@@ -536,9 +561,12 @@ export class OtpService implements OnModuleDestroy {
       );
     }
 
+    const verifiedPurpose: OtpPurpose =
+      record.purpose === "LOGIN" ? "LOGIN" : "REGISTRATION";
+
     const expectedBuf = Buffer.from(record.otpHash, "hex");
     const actualBuf = Buffer.from(
-      this.hashOtp(mobile, record.purpose, otp),
+      this.hashOtp(mobile, verifiedPurpose, otp),
       "hex",
     );
     const isMatch =
@@ -546,10 +574,12 @@ export class OtpService implements OnModuleDestroy {
       crypto.timingSafeEqual(expectedBuf, actualBuf);
 
     if (!isMatch) {
-      record.attempts += 1;
-      const remaining = OtpService.MAX_ATTEMPTS - record.attempts;
+      const nextAttempts = record.attempts + 1;
+      const remaining = OtpService.MAX_ATTEMPTS - nextAttempts;
       if (remaining <= 0) {
-        this.store.delete(resolvedKey);
+        await this.prisma.otpChallenge.deleteMany({
+          where: { storeKey: resolvedKey },
+        });
         throw new HttpException(
           {
             statusCode: HttpStatus.TOO_MANY_REQUESTS,
@@ -558,13 +588,23 @@ export class OtpService implements OnModuleDestroy {
           HttpStatus.TOO_MANY_REQUESTS,
         );
       }
+      await this.prisma.otpChallenge.update({
+        where: { storeKey: resolvedKey },
+        data: { attempts: nextAttempts },
+      });
       throw new BadRequestException(
         `Invalid OTP code. ${remaining} attempt(s) remaining.`,
       );
     }
 
-    const verifiedPurpose = record.purpose;
-    this.store.delete(resolvedKey);
+    const deleted = await this.prisma.otpChallenge.deleteMany({
+      where: { storeKey: resolvedKey },
+    });
+    if (deleted.count === 0) {
+      throw new BadRequestException(
+        "No active OTP found for this mobile number. Please request a new OTP.",
+      );
+    }
 
     const existingMember = await this.prisma.member.findUnique({
       where: { mobile },

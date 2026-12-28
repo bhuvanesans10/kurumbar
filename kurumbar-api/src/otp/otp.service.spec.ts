@@ -12,9 +12,47 @@ import { OtpService } from "./otp.service";
 import { PrismaService } from "src/prisma/prisma.service";
 import { AuthService } from "src/auth/auth.service";
 
-interface PrismaMemberMock {
+interface OtpChallengeRow {
+  storeKey: string;
+  mobile: string;
+  purpose: string;
+  otpHash: string;
+  expiresAt: Date;
+  resendAllowedAt: Date;
+  attempts: number;
+}
+
+interface OtpDailyQuotaRow {
+  mobile: string;
+  count: number;
+  resetAt: Date;
+}
+
+interface OtpConsumedTokenRow {
+  jti: string;
+  expiresAt: Date;
+}
+
+interface PrismaOtpMock {
   member: {
     findUnique: jest.Mock;
+  };
+  otpChallenge: {
+    findUnique: jest.Mock;
+    findMany: jest.Mock;
+    upsert: jest.Mock;
+    update: jest.Mock;
+    deleteMany: jest.Mock;
+  };
+  otpDailyQuota: {
+    findUnique: jest.Mock;
+    upsert: jest.Mock;
+    update: jest.Mock;
+    deleteMany: jest.Mock;
+  };
+  otpConsumedToken: {
+    create: jest.Mock;
+    deleteMany: jest.Mock;
   };
 }
 
@@ -24,16 +62,164 @@ interface AuthServiceMock {
 
 describe("OtpService", () => {
   let service: OtpService;
-  let prismaMock: PrismaMemberMock;
+  let prismaMock: PrismaOtpMock;
   let authMock: AuthServiceMock;
   let moduleRef: TestingModule;
 
   const createServiceWithEnv = async (
     env: Record<string, string | undefined>,
   ) => {
+    const challenges = new Map<string, OtpChallengeRow>();
+    const quotas = new Map<string, OtpDailyQuotaRow>();
+    const consumedTokens = new Map<string, OtpConsumedTokenRow>();
+
     prismaMock = {
       member: {
         findUnique: jest.fn().mockResolvedValue(null),
+      },
+      otpChallenge: {
+        findUnique: jest.fn(
+          async ({ where }: { where: { storeKey: string } }) =>
+            challenges.get(where.storeKey) ?? null,
+        ),
+        findMany: jest.fn(
+          async ({ where }: { where: { storeKey: { in: string[] } } }) =>
+            where.storeKey.in
+              .map((k) => challenges.get(k))
+              .filter((r): r is OtpChallengeRow => Boolean(r)),
+        ),
+        upsert: jest.fn(
+          async ({
+            where,
+            create,
+            update,
+          }: {
+            where: { storeKey: string };
+            create: OtpChallengeRow;
+            update: Partial<OtpChallengeRow>;
+          }) => {
+            const existing = challenges.get(where.storeKey);
+            const next = existing ? { ...existing, ...update } : { ...create };
+            challenges.set(where.storeKey, next);
+            return next;
+          },
+        ),
+        update: jest.fn(
+          async ({
+            where,
+            data,
+          }: {
+            where: { storeKey: string };
+            data: Partial<OtpChallengeRow>;
+          }) => {
+            const existing = challenges.get(where.storeKey);
+            if (!existing) throw new Error("Not found");
+            const next = { ...existing, ...data };
+            challenges.set(where.storeKey, next);
+            return next;
+          },
+        ),
+        deleteMany: jest.fn(
+          async ({
+            where,
+          }: {
+            where: { storeKey?: string; expiresAt?: { lte: Date } };
+          }) => {
+            let count = 0;
+            if (where.storeKey && challenges.delete(where.storeKey)) {
+              count += 1;
+            }
+            if (where.expiresAt?.lte) {
+              const cutoff = where.expiresAt.lte.getTime();
+              for (const [k, v] of challenges.entries()) {
+                if (v.expiresAt.getTime() <= cutoff) {
+                  challenges.delete(k);
+                  count += 1;
+                }
+              }
+            }
+            return { count };
+          },
+        ),
+      },
+      otpDailyQuota: {
+        findUnique: jest.fn(
+          async ({ where }: { where: { mobile: string } }) =>
+            quotas.get(where.mobile) ?? null,
+        ),
+        upsert: jest.fn(
+          async ({
+            where,
+            create,
+            update,
+          }: {
+            where: { mobile: string };
+            create: OtpDailyQuotaRow;
+            update: Partial<OtpDailyQuotaRow>;
+          }) => {
+            const existing = quotas.get(where.mobile);
+            const next = existing ? { ...existing, ...update } : { ...create };
+            quotas.set(where.mobile, next);
+            return next;
+          },
+        ),
+        update: jest.fn(
+          async ({
+            where,
+            data,
+          }: {
+            where: { mobile: string };
+            data: { count: { increment: number } };
+          }) => {
+            const existing = quotas.get(where.mobile);
+            if (!existing) throw new Error("Not found");
+            const next = {
+              ...existing,
+              count: existing.count + data.count.increment,
+            };
+            quotas.set(where.mobile, next);
+            return next;
+          },
+        ),
+        deleteMany: jest.fn(
+          async ({ where }: { where: { resetAt?: { lte: Date } } }) => {
+            let count = 0;
+            if (where.resetAt?.lte) {
+              const cutoff = where.resetAt.lte.getTime();
+              for (const [k, v] of quotas.entries()) {
+                if (v.resetAt.getTime() <= cutoff) {
+                  quotas.delete(k);
+                  count += 1;
+                }
+              }
+            }
+            return { count };
+          },
+        ),
+      },
+      otpConsumedToken: {
+        create: jest.fn(async ({ data }: { data: OtpConsumedTokenRow }) => {
+          if (consumedTokens.has(data.jti)) {
+            throw new Error("Unique constraint violation");
+          }
+          consumedTokens.set(data.jti, data);
+          return data;
+        }),
+        deleteMany: jest.fn(
+          async ({ where }: { where: { expiresAt?: { lte: Date } } }) => {
+            let count = 0;
+            if (where.expiresAt?.lte) {
+              const cutoff = where.expiresAt.lte.getTime();
+              for (const [k, v] of consumedTokens.entries()) {
+                if (v.expiresAt.getTime() <= cutoff) {
+                  consumedTokens.delete(k);
+                  count += 1;
+                }
+              }
+            }
+            return { count };
+          },
+        ),
       },
     };
     authMock = {
@@ -137,22 +323,22 @@ describe("OtpService", () => {
       expect(verified.member).toBeNull();
 
       // Token works once for matching mobile & purpose
-      expect(() =>
+      await expect(
         service.verifyAndConsumeVerificationToken(
           verified.verificationToken,
           "9876543210",
           "REGISTRATION",
         ),
-      ).not.toThrow();
+      ).resolves.toBeUndefined();
 
       // Replay of the same verificationToken must fail
-      expect(() =>
+      await expect(
         service.verifyAndConsumeVerificationToken(
           verified.verificationToken,
           "9876543210",
           "REGISTRATION",
         ),
-      ).toThrow(UnauthorizedException);
+      ).rejects.toThrow(UnauthorizedException);
 
       // OTP replay must fail
       await expect(
@@ -175,29 +361,29 @@ describe("OtpService", () => {
         purpose: "LOGIN",
       });
 
-      expect(() =>
+      await expect(
         service.verifyAndConsumeVerificationToken(
           verified.verificationToken,
           "9876543218",
           "REGISTRATION",
         ),
-      ).toThrow(UnauthorizedException);
+      ).rejects.toThrow(UnauthorizedException);
 
-      expect(() =>
+      await expect(
         service.verifyAndConsumeVerificationToken(
           verified.verificationToken,
           "9999999999",
           "LOGIN",
         ),
-      ).toThrow(UnauthorizedException);
+      ).rejects.toThrow(UnauthorizedException);
 
-      expect(() =>
+      await expect(
         service.verifyAndConsumeVerificationToken(
           undefined,
           "9876543218",
           "LOGIN",
         ),
-      ).toThrow(UnauthorizedException);
+      ).rejects.toThrow(UnauthorizedException);
     });
 
     it("rejects duplicate mobile on REGISTRATION before sending OTP", async () => {
