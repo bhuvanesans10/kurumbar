@@ -15,6 +15,7 @@ import {
 import { TN_DISTRICTS_DATA } from "@/data/mockData";
 import { getPublicApiBaseUrl } from "@/lib/apiConfig";
 import { buildKurumbarWhatsAppUrl } from "@/components/FloatingWhatsAppButton";
+import { useSiteSettings } from "@/lib/siteSettings";
 
 interface ContactProps {
   lang: "ta" | "en";
@@ -22,6 +23,7 @@ interface ContactProps {
 
 export default function ContactSection({ lang }: ContactProps) {
   const isTa = lang === "ta";
+  const settings = useSiteSettings();
   const [submitted, setSubmitted] = useState<boolean>(false);
   const [ticketId, setTicketId] = useState<string>("");
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -163,8 +165,7 @@ export default function ContactSection({ lang }: ContactProps) {
                     தலைமை அலுவலக முகவரி (Head Office)
                   </h4>
                   <p className="text-xs text-[#475569] mt-1.5 leading-relaxed">
-                    குறும்பர் சங்கம்,<br />
-                    சென்னை - 600 083, தமிழ்நாடு.
+                    {isTa ? settings.officeAddressTa : settings.officeAddressEn}
                   </p>
                 </div>
               </div>
@@ -178,17 +179,17 @@ export default function ContactSection({ lang }: ContactProps) {
                     கைபேசி &amp; வாட்ஸ்அப் உதவி எண்கள்
                   </h4>
                   <p className="text-xs text-[#475569] mt-1.5">
-                    தலைமைச் செயலகம்: <strong className="text-[#14532D]">+91 73053 47667</strong><br />
-                    வரன் &amp; சேவை மையம்: <strong className="text-[#14532D]">+91 73053 47667</strong>
+                    தலைமைச் செயலகம்: <strong className="text-[#14532D]">{settings.helplinePhone}</strong><br />
+                    வரன் &amp; சேவை மையம்: <strong className="text-[#14532D]">{settings.helplinePhone}</strong>
                   </p>
                   <a
-                    href={buildKurumbarWhatsAppUrl()}
+                    href={buildKurumbarWhatsAppUrl(undefined, settings.whatsappNumber)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 mt-2 px-3 py-1.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-extrabold transition-colors"
                   >
                     <MessageCircle className="w-3.5 h-3.5" />
-                    <span>WhatsApp: +91 73053 47667</span>
+                    <span>WhatsApp: {settings.helplinePhone}</span>
                   </a>
                 </div>
               </div>
@@ -202,8 +203,8 @@ export default function ContactSection({ lang }: ContactProps) {
                     மின்னஞ்சல் முகவரிகள் (Official Email)
                   </h4>
                   <p className="text-xs text-[#475569] mt-1.5">
-                    பொது தொடர்பு: <strong className="text-[#14532D]">megamalaimadam@gmail.com</strong><br />
-                    அலுவலகம்: <strong className="text-[#14532D]">rsptamilnadu@gmail.com</strong>
+                    பொது தொடர்பு: <strong className="text-[#14532D]">{settings.contactEmail}</strong><br />
+                    அலுவலகம்: <strong className="text-[#14532D]">{settings.supportEmail}</strong>
                   </p>
                 </div>
               </div>

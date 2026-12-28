@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useSiteSettings } from "@/lib/siteSettings";
 import {
   ShieldCheck,
   CreditCard,
@@ -19,6 +20,7 @@ interface HeroProps {
 
 export default function Hero({ lang }: HeroProps) {
   const isTa = lang === "ta";
+  const settings = useSiteSettings();
 
   return (
     <section className="relative overflow-hidden bg-gradient-to-b from-[#DCFCE7]/30 via-[#FAFAF5] to-[#FAFAF5] pt-12 pb-20 lg:pt-16 lg:pb-28 border-b border-[#E2E8F0]/60">
@@ -46,7 +48,7 @@ export default function Hero({ lang }: HeroProps) {
             <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-[#14532D] tracking-tight leading-[1.2]">
               {isTa ? (
                 <>
-                  உலகெங்கும் வாழும்{" "}
+                  {settings.heroTitleTa}{" "}
                   <span className="text-[#15803D] underline decoration-[#FACC15] decoration-4 underline-offset-8">
                     குறும்பர் சமூகத்தை
                   </span>{" "}
@@ -54,9 +56,9 @@ export default function Hero({ lang }: HeroProps) {
                 </>
               ) : (
                 <>
-                  Empowering & Uniting the Global{" "}
+                  {settings.heroTitleEn}{" "}
                   <span className="text-[#15803D] underline decoration-[#FACC15] decoration-4 underline-offset-8">
-                    Kurumbar Community
+                    Community Portal
                   </span>
                 </>
               )}
@@ -64,9 +66,7 @@ export default function Hero({ lang }: HeroProps) {
 
             {/* Subtitle */}
             <p className="text-base sm:text-lg text-[#475569] leading-relaxed max-w-2xl mx-auto lg:mx-0">
-              {isTa
-                ? "சரிபார்க்கப்பட்ட சமுதாய உறுப்பினர் பதிவு, அதிகாரப்பூர்வ QR டிஜிட்டல் அடையாள அட்டை, நம்பகமான வரன் தேடல் (Matrimony), பாரம்பரிய கைத்தறி கம்பளி மற்றும் கால்நடை சந்தை, மற்றும் சமுதாய வேலைவாய்ப்புகள் — அனைத்தும் ஒரே தளத்தில்."
-                : "Official centralized registry with verifiable Digital QR Member ID cards, trusted community matrimony, traditional handloom wool & livestock trade, and verified employment opportunities — all in one unified platform."}
+              {isTa ? settings.heroSubtitleTa : settings.heroSubtitleEn}
             </p>
 
             {/* Key Service Highlights Pills */}

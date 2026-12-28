@@ -4,6 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useSiteSettings } from "@/lib/siteSettings";
 import {
   Menu,
   X,
@@ -20,6 +21,7 @@ interface HeaderProps {
 
 export default function Header({ lang, setLang }: HeaderProps) {
   const pathname = usePathname();
+  const settings = useSiteSettings();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const navLinkClass = (href: string) => {
@@ -33,7 +35,7 @@ export default function Header({ lang, setLang }: HeaderProps) {
 
   const t = {
     ta: {
-      helpline: "சமூக உதவி எண்: +91 73053 47667 | support@kurumbar.org",
+      helpline: `சமூக உதவி எண்: ${settings.helplinePhone} | ${settings.supportEmail}`,
       verifyId: "உறுப்பினர் அட்டை சரிபார்ப்பு",
       home: "முகப்பு",
       about: "எங்களை பற்றி",
@@ -49,7 +51,7 @@ export default function Header({ lang, setLang }: HeaderProps) {
       login: "உள்நுழைவு",
     },
     en: {
-      helpline: "Community Helpline: +91 73053 47667 | support@kurumbar.org",
+      helpline: `Community Helpline: ${settings.helplinePhone} | ${settings.supportEmail}`,
       verifyId: "Verify Member ID",
       home: "Home",
       about: "About Us",
@@ -74,8 +76,8 @@ export default function Header({ lang, setLang }: HeaderProps) {
           <PhoneCall className="w-3.5 h-3.5 text-[#FACC15] shrink-0" />
           <span className="font-medium tracking-wide truncate text-[11px] sm:text-xs">
             <span className="hidden md:inline">{t.helpline}</span>
-            <span className="hidden sm:inline md:hidden">உதவி எண்: +91 73053 47667 | support@kurumbar.org</span>
-            <span className="sm:hidden">+91 73053 47667</span>
+            <span className="hidden sm:inline md:hidden">உதவி எண்: {settings.helplinePhone} | {settings.supportEmail}</span>
+            <span className="sm:hidden">{settings.helplinePhone}</span>
           </span>
         </div>
         <div className="flex items-center gap-2.5 sm:gap-4 shrink-0">

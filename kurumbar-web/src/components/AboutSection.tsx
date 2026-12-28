@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { useSiteSettings } from "@/lib/siteSettings";
 import {
   ShieldCheck,
   Award,
@@ -16,6 +17,7 @@ interface AboutProps {
 
 export default function AboutSection({ lang }: AboutProps) {
   const isTa = lang === "ta";
+  const settings = useSiteSettings();
 
   return (
     <section id="about" className="py-16 lg:py-24 bg-white border-b border-[#E2E8F0]">
@@ -26,10 +28,11 @@ export default function AboutSection({ lang }: AboutProps) {
             <div className="relative mx-auto max-w-md lg:max-w-none">
               <div className="rounded-3xl overflow-hidden shadow-2xl border-4 border-[#FAFAF5]">
                 <Image
-                  src="/images/realistic/temple_heritage.jpg"
+                  src={settings.aboutImageUrl || "/images/realistic/temple_heritage.jpg"}
                   alt="Kurumbar Cultural Heritage"
                   width={600}
                   height={500}
+                  unoptimized={settings.aboutImageUrl.startsWith("data:")}
                   className="w-full h-[400px] object-cover"
                 />
               </div>
@@ -59,23 +62,11 @@ export default function AboutSection({ lang }: AboutProps) {
             </div>
 
             <h2 className="text-3xl sm:text-4xl font-black text-[#14532D] tracking-tight leading-snug">
-              {isTa ? (
-                <>
-                  பாரம்பரியமும் பெருமையும் கொண்ட{" "}
-                  <span className="text-[#15803D]">குறும்பர் சமுதாயத்தின்</span> வரலாறு
-                </>
-              ) : (
-                <>
-                  The Rich Heritage and Noble Purpose of the{" "}
-                  <span className="text-[#15803D]">Kurumbar Community</span>
-                </>
-              )}
+              {isTa ? settings.aboutTitleTa : settings.aboutTitleEn}
             </h2>
 
             <p className="text-sm sm:text-base text-[#475569] leading-relaxed">
-              {isTa
-                ? "குறும்பர் சமூகம் (குரும்பா / கும்பா கவுண்டர்) தமிழகத்தின் தொன்மையான மேய்ச்சல் மற்றும் வேளாண் நாகரிகத்தின் ஆணிவேராக விளங்கும் சமுதாயமாகும். செம்மறி ஆட்டு ரோமத்தில் பாரம்பரிய கைத்தறி கம்பளிகள் நெய்தல், இயற்கை விவசாயம் மற்றும் சமூக ஒற்றுமை ஆகியவற்றில் தலைமுறை தலைமுறையாக அளப்பரிய பங்களிப்பை ஆற்றி வருகின்றனர்."
-                : "The Kurumbar community represents one of the most ancient pastoral and agrarian traditions of South India. Renowned for their ethical livestock stewardship, handloom wool craftsmanship (Kambli), and deep reverence for nature, the community continues to be a cornerstone of rural harmony."}
+              {isTa ? settings.aboutBodyTa : settings.aboutBodyEn}
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">

@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import { Camera, Image as ImageIcon, Sparkles } from "lucide-react";
+import { getPublicApiBaseUrl } from "@/lib/apiConfig";
 
 interface GalleryProps {
   lang: "ta" | "en";
@@ -44,6 +45,39 @@ const GALLERY_PHOTOS = [
 export default function GallerySection({ lang }: GalleryProps) {
   const isTa = lang === "ta";
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [photos, setPhotos] = useState(GALLERY_PHOTOS);
+
+  useEffect(() => {
+    let active = true;
+    const fetchGallery = async () => {
+      try {
+        const res = await fetch(`${getPublicApiBaseUrl()}/gallery`);
+        if (res.ok) {
+          const data = (await res.json()) as Array<{
+            imageUrl: string;
+            titleTa: string;
+            titleEn?: string | null;
+            category: string;
+          }>;
+          if (active && Array.isArray(data) && data.length > 0) {
+            setPhotos(
+              data.map((p) => ({
+                url: p.imageUrl,
+                caption: isTa ? p.titleTa : p.titleEn || p.titleTa,
+                category: p.category,
+              })),
+            );
+          }
+        }
+      } catch {
+        // fallback to default GALLERY_PHOTOS
+      }
+    };
+    void fetchGallery();
+    return () => {
+      active = false;
+    };
+  }, [isTa]);
 
   return (
     <section id="gallery" className="py-16 lg:py-24 bg-[#FAFAF5] border-b border-[#E2E8F0]">
@@ -66,7 +100,7 @@ export default function GallerySection({ lang }: GalleryProps) {
 
         {/* Gallery Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {GALLERY_PHOTOS.map((photo, idx) => (
+          {photos.map((photo, idx) => (
             <div
               key={idx}
               onClick={() => setSelectedImage(photo.url)}
@@ -77,6 +111,7 @@ export default function GallerySection({ lang }: GalleryProps) {
                   src={photo.url}
                   alt={photo.caption}
                   fill
+                  unoptimized={photo.url.startsWith("data:")}
                   className="object-cover group-hover:scale-105 transition-transform duration-300"
                 />
                 <div className="absolute top-3 left-3 bg-[#14532D]/90 text-[#FACC15] text-[10px] font-bold px-3 py-1 rounded-full border border-white/20">
