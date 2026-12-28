@@ -69,7 +69,7 @@ export default function Header({ lang, setLang }: HeaderProps) {
         </div>
         <div className="flex items-center gap-2.5 sm:gap-4 shrink-0">
           <Link
-            href="/#verify"
+            href="/verify"
             className="hidden sm:flex items-center gap-1.5 text-white/90 hover:text-[#FACC15] transition-colors font-medium text-[11px] sm:text-xs whitespace-nowrap"
           >
             <ShieldCheck className="w-3.5 h-3.5 text-[#FACC15]" />
@@ -124,55 +124,55 @@ export default function Header({ lang, setLang }: HeaderProps) {
           {/* Desktop Navigation Links (wrap safely so no item is ever clipped) */}
           <nav className="hidden xl:flex flex-wrap items-center justify-center gap-x-0.5 gap-y-1 2xl:gap-x-1 min-w-0 flex-1">
             <Link
-              href="/#home"
+              href="/"
               className="px-1.5 2xl:px-2.5 py-1.5 text-[11px] 2xl:text-[13px] font-bold text-[#1E293B] hover:text-[#15803D] hover:bg-[#DCFCE7]/50 rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               {t.home}
             </Link>
             <Link
-              href="/#about"
+              href="/about"
               className="px-1.5 2xl:px-2.5 py-1.5 text-[11px] 2xl:text-[13px] font-bold text-[#1E293B] hover:text-[#15803D] hover:bg-[#DCFCE7]/50 rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               {t.about}
             </Link>
             <Link
-              href="/#kulam"
+              href="/kulam"
               className="px-1.5 2xl:px-2.5 py-1.5 text-[11px] 2xl:text-[13px] font-bold text-[#15803D] bg-[#DCFCE7]/50 hover:bg-[#DCFCE7] rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               {t.kulam}
             </Link>
             <Link
-              href="/#matrimony"
+              href="/matrimony"
               className="px-1.5 2xl:px-2.5 py-1.5 text-[11px] 2xl:text-[13px] font-bold text-[#1E293B] hover:text-[#15803D] hover:bg-[#DCFCE7]/50 rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               {t.matrimony}
             </Link>
             <Link
-              href="/#marketplace"
+              href="/marketplace"
               className="px-1.5 2xl:px-2.5 py-1.5 text-[11px] 2xl:text-[13px] font-bold text-[#1E293B] hover:text-[#15803D] hover:bg-[#DCFCE7]/50 rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               {t.marketplace}
             </Link>
             <Link
-              href="/#jobs"
+              href="/jobs"
               className="px-1.5 2xl:px-2.5 py-1.5 text-[11px] 2xl:text-[13px] font-bold text-[#1E293B] hover:text-[#15803D] hover:bg-[#DCFCE7]/50 rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               {t.jobs}
             </Link>
             <Link
-              href="/#news"
+              href="/news"
               className="px-1.5 2xl:px-2.5 py-1.5 text-[11px] 2xl:text-[13px] font-bold text-[#1E293B] hover:text-[#15803D] hover:bg-[#DCFCE7]/50 rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               {t.news}
             </Link>
             <Link
-              href="/#gallery"
+              href="/gallery"
               className="px-1.5 2xl:px-2.5 py-1.5 text-[11px] 2xl:text-[13px] font-bold text-[#1E293B] hover:text-[#15803D] hover:bg-[#DCFCE7]/50 rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               {t.gallery}
             </Link>
             <Link
-              href="/#contact"
+              href="/contact"
               className="px-1.5 2xl:px-2.5 py-1.5 text-[11px] 2xl:text-[13px] font-bold text-[#1E293B] hover:text-[#15803D] hover:bg-[#DCFCE7]/50 rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               {t.contact}
@@ -182,7 +182,7 @@ export default function Header({ lang, setLang }: HeaderProps) {
           {/* Action CTA Button (Visible on xl: 1280px+) */}
           <div className="hidden xl:flex items-center shrink-0">
             <Link
-              href="/#register"
+              href="/register"
               className="inline-flex items-center gap-1.5 2xl:gap-2 bg-[#15803D] hover:bg-[#14532D] text-white px-3 2xl:px-5 py-2 2xl:py-2.5 rounded-xl font-bold text-xs 2xl:text-sm shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5 whitespace-nowrap"
             >
               <UserCheck className="w-4 h-4 text-[#FACC15] shrink-0" />
@@ -196,7 +196,7 @@ export default function Header({ lang, setLang }: HeaderProps) {
           {/* Mobile / Tablet Controls (Visible on screens < xl) */}
           <div className="xl:hidden flex items-center gap-2">
             <Link
-              href="/#register"
+              href="/register"
               className="inline-flex items-center gap-1.5 bg-[#15803D] text-white px-3.5 py-1.5 rounded-xl font-bold text-xs shadow-xs"
             >
               <UserCheck className="w-3.5 h-3.5 text-[#FACC15]" />
@@ -250,21 +250,21 @@ export default function Header({ lang, setLang }: HeaderProps) {
 
           <div className="flex flex-col space-y-1">
             <Link
-              href="/#home"
+              href="/"
               onClick={() => setMobileMenuOpen(false)}
               className="px-3 py-2 rounded-lg text-sm font-bold text-[#1E293B] hover:bg-[#FAFAF5]"
             >
               {t.home}
             </Link>
             <Link
-              href="/#about"
+              href="/about"
               onClick={() => setMobileMenuOpen(false)}
               className="px-3 py-2 rounded-lg text-sm font-bold text-[#1E293B] hover:bg-[#FAFAF5]"
             >
               {t.about}
             </Link>
             <Link
-              href="/#kulam"
+              href="/kulam"
               onClick={() => setMobileMenuOpen(false)}
               className="px-3 py-2 rounded-lg text-sm font-bold text-[#14532D] bg-[#FEF9C3]/60 hover:bg-[#FEF9C3] flex items-center justify-between"
             >
@@ -274,7 +274,7 @@ export default function Header({ lang, setLang }: HeaderProps) {
               </span>
             </Link>
             <Link
-              href="/#register"
+              href="/register"
               onClick={() => setMobileMenuOpen(false)}
               className="px-3 py-2 rounded-lg text-sm font-bold text-[#15803D] bg-[#DCFCE7]/60 flex items-center justify-between"
             >
@@ -284,49 +284,49 @@ export default function Header({ lang, setLang }: HeaderProps) {
               </span>
             </Link>
             <Link
-              href="/#matrimony"
+              href="/matrimony"
               onClick={() => setMobileMenuOpen(false)}
               className="px-3 py-2 rounded-lg text-sm font-bold text-[#1E293B] hover:bg-[#FAFAF5]"
             >
               {t.matrimony}
             </Link>
             <Link
-              href="/#marketplace"
+              href="/marketplace"
               onClick={() => setMobileMenuOpen(false)}
               className="px-3 py-2 rounded-lg text-sm font-bold text-[#1E293B] hover:bg-[#FAFAF5]"
             >
               {t.marketplace}
             </Link>
             <Link
-              href="/#jobs"
+              href="/jobs"
               onClick={() => setMobileMenuOpen(false)}
               className="px-3 py-2 rounded-lg text-sm font-bold text-[#1E293B] hover:bg-[#FAFAF5]"
             >
               {t.jobs}
             </Link>
             <Link
-              href="/#news"
+              href="/news"
               onClick={() => setMobileMenuOpen(false)}
               className="px-3 py-2 rounded-lg text-sm font-bold text-[#1E293B] hover:bg-[#FAFAF5]"
             >
               {t.news}
             </Link>
             <Link
-              href="/#gallery"
+              href="/gallery"
               onClick={() => setMobileMenuOpen(false)}
               className="px-3 py-2 rounded-lg text-sm font-bold text-[#1E293B] hover:bg-[#FAFAF5]"
             >
               {t.gallery}
             </Link>
             <Link
-              href="/#verify"
+              href="/verify"
               onClick={() => setMobileMenuOpen(false)}
               className="px-3 py-2 rounded-lg text-sm font-bold text-[#1E293B] hover:bg-[#FAFAF5]"
             >
               {t.verifyId}
             </Link>
             <Link
-              href="/#contact"
+              href="/contact"
               onClick={() => setMobileMenuOpen(false)}
               className="px-3 py-2 rounded-lg text-sm font-bold text-[#1E293B] hover:bg-[#FAFAF5]"
             >
@@ -335,7 +335,7 @@ export default function Header({ lang, setLang }: HeaderProps) {
 
             <div className="pt-3">
               <Link
-                href="/#register"
+                href="/register"
                 onClick={() => setMobileMenuOpen(false)}
                 className="w-full inline-flex items-center justify-center gap-2 bg-[#15803D] text-white px-5 py-3 rounded-xl font-bold text-center text-sm shadow-md"
               >
