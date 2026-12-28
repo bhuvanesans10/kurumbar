@@ -17,6 +17,8 @@ import { OtpModule } from "./otp/otp.module";
 import { ContactModule } from "./contact/contact.module";
 import { StatsModule } from "./stats/stats.module";
 import { AdsModule } from "./ads/ads.module";
+import { SiteSettingsModule } from "./site-settings/site-settings.module";
+import { GalleryModule } from "./gallery/gallery.module";
 import { ShutdownObserver } from "./util/middlewares/shutdown-observer";
 
 @Module({
@@ -35,6 +37,8 @@ import { ShutdownObserver } from "./util/middlewares/shutdown-observer";
     ContactModule,
     StatsModule,
     AdsModule,
+    SiteSettingsModule,
+    GalleryModule,
     SentryModule.forRoot(),
   ],
   providers: [

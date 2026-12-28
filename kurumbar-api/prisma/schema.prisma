@@ -252,6 +252,43 @@ model OtpConsumedToken {
   @@map("otp_consumed_tokens")
 }
 
+model SiteSetting {
+  id              String   @id @default("default")
+  helplinePhone   String   @default("+91 73053 47667")
+  whatsappNumber  String   @default("917305347667")
+  contactEmail    String   @default("megamalaimadam@gmail.com")
+  supportEmail    String   @default("rsptamilnadu@gmail.com")
+  officeAddressTa String   @default("ஸ்ரீ கன்னிமார் மடம், மேகமலை, தேனி மாவட்டம், தமிழ்நாடு")
+  officeAddressEn String   @default("Sri Kannimar Madam, Megamalai, Theni District, Tamil Nadu")
+  heroTitleTa     String   @default("தமிழ்நாடு குறும்பர் சமுதாய")
+  heroTitleEn     String   @default("Tamil Nadu Kurumbar")
+  heroSubtitleTa  String   @default("அதிகாரப்பூர்வ சமூக இணையதளம் & டிஜிட்டல் அடையாள அட்டை பதிவு")
+  heroSubtitleEn  String   @default("Official Community Portal & Digital Member ID Registry")
+  aboutTitleTa    String   @default("நமது பாரம்பரியமும் வரலாறும்")
+  aboutTitleEn    String   @default("Our Heritage & History")
+  aboutBodyTa     String   @default("தமிழ்நாட்டின் தொன்மையான குறும்பர் சமுதாயத்தின் கலாச்சாரம், குலதெய்வ வழிபாடு, கல்வி மற்றும் பொருளாதார முன்னேற்றத்திற்கான ஒருங்கிணைந்த டிஜிட்டல் தளம்.")
+  aboutBodyEn     String   @default("A unified digital platform dedicated to preserving Kurumbar heritage, kuladeivam traditions, education, and community empowerment across Tamil Nadu.")
+  aboutImageUrl   String   @default("/images/realistic/temple_heritage.jpg")
+  updatedAt       DateTime @updatedAt
+
+  @@map("site_settings")
+}
+
+model GalleryPhoto {
+  id          String   @id @default(cuid())
+  titleTa     String
+  titleEn     String?
+  category    String   @default("HERITAGE")
+  imageUrl    String
+  sortOrder   Int      @default(0)
+  isPublished Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([isPublished, sortOrder])
+  @@map("gallery_photos")
+}
+
 // ============================================================================
 // ENUMS (keep all enums in this lower section, after all models)
 // ============================================================================
