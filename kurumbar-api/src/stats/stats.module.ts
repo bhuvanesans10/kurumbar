@@ -4,6 +4,7 @@ import { Roles } from "src/decorators/roles.decorator";
 import { PrismaModule } from "src/prisma/prisma.module";
 import { PrismaService } from "src/prisma/prisma.service";
 import {
+  AdvertisementStatus,
   EnquiryStatus,
   JobStatus,
   MatrimonyStatus,
@@ -31,6 +32,7 @@ export class StatsController {
       activeJobs,
       publishedNews,
       newEnquiries,
+      activeShopAds,
     ] = await Promise.all([
       this.prisma.member.count(),
       this.prisma.member.count({ where: { status: MemberStatus.PENDING } }),
@@ -47,6 +49,9 @@ export class StatsController {
       this.prisma.contactEnquiry.count({
         where: { status: EnquiryStatus.NEW },
       }),
+      this.prisma.shopAdvertisement.count({
+        where: { status: AdvertisementStatus.ACTIVE },
+      }),
     ]);
 
     return {
@@ -59,6 +64,7 @@ export class StatsController {
       activeJobs,
       publishedNews,
       newEnquiries,
+      activeShopAds,
     };
   }
 }
