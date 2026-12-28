@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import RouteTransitionOverlay from "@/components/RouteTransitionOverlay";
 
 export type SiteLang = "ta" | "en";
 
@@ -11,6 +13,7 @@ interface SitePageShellProps {
 }
 
 export default function SitePageShell({ children }: SitePageShellProps) {
+  const pathname = usePathname();
   const [lang, setLangState] = useState<SiteLang>("ta");
 
   useEffect(() => {
@@ -35,8 +38,11 @@ export default function SitePageShell({ children }: SitePageShellProps) {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FAFAF5] text-[#1E293B] font-sans">
+      <RouteTransitionOverlay />
       <Header lang={lang} setLang={setLang} />
-      <main className="flex-1">{children(lang)}</main>
+      <main key={pathname} className="flex-1 page-transition-enter">
+        {children(lang)}
+      </main>
       <Footer lang={lang} />
     </div>
   );

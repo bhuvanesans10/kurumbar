@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   Menu,
   X,
@@ -18,7 +19,17 @@ interface HeaderProps {
 }
 
 export default function Header({ lang, setLang }: HeaderProps) {
+  const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const navLinkClass = (href: string) => {
+    const isActive = href === "/" ? pathname === "/" : pathname?.startsWith(href);
+    return `px-1.5 2xl:px-2.5 py-1.5 text-[11px] 2xl:text-[13px] rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+      isActive
+        ? "font-black text-[#14532D] bg-[#DCFCE7] border border-[#15803D]/25 shadow-2xs"
+        : "font-bold text-[#1E293B] hover:text-[#15803D] hover:bg-[#DCFCE7]/50"
+    }`;
+  };
 
   const t = {
     ta: {
@@ -123,58 +134,34 @@ export default function Header({ lang, setLang }: HeaderProps) {
 
           {/* Desktop Navigation Links (wrap safely so no item is ever clipped) */}
           <nav className="hidden xl:flex flex-wrap items-center justify-center gap-x-0.5 gap-y-1 2xl:gap-x-1 min-w-0 flex-1">
-            <Link
-              href="/"
-              className="px-1.5 2xl:px-2.5 py-1.5 text-[11px] 2xl:text-[13px] font-bold text-[#1E293B] hover:text-[#15803D] hover:bg-[#DCFCE7]/50 rounded-lg transition-colors whitespace-nowrap shrink-0"
-            >
+            <Link href="/" className={navLinkClass("/")}>
               {t.home}
             </Link>
-            <Link
-              href="/about"
-              className="px-1.5 2xl:px-2.5 py-1.5 text-[11px] 2xl:text-[13px] font-bold text-[#1E293B] hover:text-[#15803D] hover:bg-[#DCFCE7]/50 rounded-lg transition-colors whitespace-nowrap shrink-0"
-            >
+            <Link href="/about" className={navLinkClass("/about")}>
               {t.about}
             </Link>
-            <Link
-              href="/kulam"
-              className="px-1.5 2xl:px-2.5 py-1.5 text-[11px] 2xl:text-[13px] font-bold text-[#15803D] bg-[#DCFCE7]/50 hover:bg-[#DCFCE7] rounded-lg transition-colors whitespace-nowrap shrink-0"
-            >
+            <Link href="/kulam" className={navLinkClass("/kulam")}>
               {t.kulam}
             </Link>
-            <Link
-              href="/matrimony"
-              className="px-1.5 2xl:px-2.5 py-1.5 text-[11px] 2xl:text-[13px] font-bold text-[#1E293B] hover:text-[#15803D] hover:bg-[#DCFCE7]/50 rounded-lg transition-colors whitespace-nowrap shrink-0"
-            >
+            <Link href="/matrimony" className={navLinkClass("/matrimony")}>
               {t.matrimony}
             </Link>
-            <Link
-              href="/marketplace"
-              className="px-1.5 2xl:px-2.5 py-1.5 text-[11px] 2xl:text-[13px] font-bold text-[#1E293B] hover:text-[#15803D] hover:bg-[#DCFCE7]/50 rounded-lg transition-colors whitespace-nowrap shrink-0"
-            >
+            <Link href="/marketplace" className={navLinkClass("/marketplace")}>
               {t.marketplace}
             </Link>
-            <Link
-              href="/jobs"
-              className="px-1.5 2xl:px-2.5 py-1.5 text-[11px] 2xl:text-[13px] font-bold text-[#1E293B] hover:text-[#15803D] hover:bg-[#DCFCE7]/50 rounded-lg transition-colors whitespace-nowrap shrink-0"
-            >
+            <Link href="/advertisements" className={navLinkClass("/advertisements")}>
+              {lang === "ta" ? "விளம்பரங்கள்" : "Shop Ads"}
+            </Link>
+            <Link href="/jobs" className={navLinkClass("/jobs")}>
               {t.jobs}
             </Link>
-            <Link
-              href="/news"
-              className="px-1.5 2xl:px-2.5 py-1.5 text-[11px] 2xl:text-[13px] font-bold text-[#1E293B] hover:text-[#15803D] hover:bg-[#DCFCE7]/50 rounded-lg transition-colors whitespace-nowrap shrink-0"
-            >
+            <Link href="/news" className={navLinkClass("/news")}>
               {t.news}
             </Link>
-            <Link
-              href="/gallery"
-              className="px-1.5 2xl:px-2.5 py-1.5 text-[11px] 2xl:text-[13px] font-bold text-[#1E293B] hover:text-[#15803D] hover:bg-[#DCFCE7]/50 rounded-lg transition-colors whitespace-nowrap shrink-0"
-            >
+            <Link href="/gallery" className={navLinkClass("/gallery")}>
               {t.gallery}
             </Link>
-            <Link
-              href="/contact"
-              className="px-1.5 2xl:px-2.5 py-1.5 text-[11px] 2xl:text-[13px] font-bold text-[#1E293B] hover:text-[#15803D] hover:bg-[#DCFCE7]/50 rounded-lg transition-colors whitespace-nowrap shrink-0"
-            >
+            <Link href="/contact" className={navLinkClass("/contact")}>
               {t.contact}
             </Link>
           </nav>
