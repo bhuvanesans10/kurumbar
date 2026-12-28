@@ -9,7 +9,7 @@ abstract final class ApiConfig {
 
   static const String defaultBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'https://api.kurumbar.org/api',
+    defaultValue: 'https://kurumbar-api.vercel.app/api',
   );
 
   static String? _cachedEndpoint;
