@@ -28,9 +28,14 @@ export class StatsController {
       approvedMembers,
       totalMatrimony,
       pendingMatrimony,
+      approvedMatrimony,
+      totalMarketProducts,
       activeMarketProducts,
+      totalJobs,
       activeJobs,
+      totalNews,
       publishedNews,
+      totalEnquiries,
       newEnquiries,
       activeShopAds,
     ] = await Promise.all([
@@ -41,11 +46,18 @@ export class StatsController {
       this.prisma.matrimonyProfile.count({
         where: { status: MatrimonyStatus.PENDING },
       }),
+      this.prisma.matrimonyProfile.count({
+        where: { status: MatrimonyStatus.APPROVED },
+      }),
+      this.prisma.marketProduct.count(),
       this.prisma.marketProduct.count({
         where: { status: ProductStatus.ACTIVE },
       }),
+      this.prisma.jobPosting.count(),
       this.prisma.jobPosting.count({ where: { status: JobStatus.ACTIVE } }),
+      this.prisma.newsArticle.count(),
       this.prisma.newsArticle.count({ where: { isPublished: true } }),
+      this.prisma.contactEnquiry.count(),
       this.prisma.contactEnquiry.count({
         where: { status: EnquiryStatus.NEW },
       }),
@@ -60,9 +72,14 @@ export class StatsController {
       approvedMembers,
       totalMatrimony,
       pendingMatrimony,
+      approvedMatrimony,
+      totalMarketProducts,
       activeMarketProducts,
+      totalJobs,
       activeJobs,
+      totalNews,
       publishedNews,
+      totalEnquiries,
       newEnquiries,
       activeShopAds,
     };
