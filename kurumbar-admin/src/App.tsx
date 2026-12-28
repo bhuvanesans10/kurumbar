@@ -31,6 +31,7 @@ import {
   MapPin,
   Megaphone,
   KeyRound,
+  Pencil,
 } from 'lucide-react'
 import ShopAdsAdminTab from './components/ShopAdsAdminTab'
 import AdminAccountModal from './components/AdminAccountModal'
@@ -199,8 +200,9 @@ export default function App() {
   const [newsList, setNewsList] = useState<ApiNewsRecord[]>([])
   const [enquiriesList, setEnquiriesList] = useState<ApiContactEnquiryRecord[]>([])
 
-  // Create News Form State
+  // Create / Edit News Form State
   const [showNewsForm, setShowNewsForm] = useState<boolean>(false)
+  const [editingNewsId, setEditingNewsId] = useState<string | null>(null)
   const [newsForm, setNewsForm] = useState<{
     titleTa: string
     titleEn: string
@@ -478,10 +480,62 @@ export default function App() {
     )
   }
 
+  const resetNewsForm = () => {
+    setEditingNewsId(null)
+    setNewsForm({
+      titleTa: '',
+      titleEn: '',
+      category: 'GENERAL',
+      summaryTa: '',
+      summaryEn: '',
+      content: '',
+      eventDate: '',
+      eventLocation: '',
+    })
+    setShowNewsForm(false)
+  }
+
+  const handleStartEditNews = (article: ApiNewsRecord) => {
+    setEditingNewsId(article.id)
+    setNewsForm({
+      titleTa: article.titleTa,
+      titleEn: article.titleEn ?? '',
+      category: article.category,
+      summaryTa: article.summaryTa,
+      summaryEn: article.summaryEn ?? '',
+      content: article.content ?? '',
+      eventDate: article.eventDate ?? '',
+      eventLocation: article.eventLocation ?? '',
+    })
+    setShowNewsForm(true)
+  }
+
   const handleCreateNews = (e: React.FormEvent) => {
     e.preventDefault()
     if (!newsForm.titleTa.trim() || !newsForm.summaryTa.trim()) {
       showToast('தமிழ் தலைப்பு மற்றும் சுருக்கம் கட்டாயம்.', true)
+      return
+    }
+    if (editingNewsId) {
+      const targetId = editingNewsId
+      void runMutation(
+        targetId,
+        async () => {
+          const updated = await updateNews(targetId, {
+            titleTa: newsForm.titleTa.trim(),
+            titleEn: newsForm.titleEn.trim() || undefined,
+            category: newsForm.category,
+            summaryTa: newsForm.summaryTa.trim(),
+            summaryEn: newsForm.summaryEn.trim() || undefined,
+            content: newsForm.content.trim() || undefined,
+            eventDate: newsForm.eventDate.trim() || undefined,
+            eventLocation: newsForm.eventLocation.trim() || undefined,
+          })
+          setNewsList((prev) => prev.map((n) => (n.id === targetId ? updated : n)))
+          resetNewsForm()
+        },
+        'அறிவிப்பு வெற்றிகரமாகத் திருத்தப்பட்டது!',
+      )
       return
     }
     void runMutation(
@@ -499,17 +553,7 @@ export default function App() {
           isPublished: true,
         })
         setNewsList((prev) => [created, ...prev])
-        setNewsForm({
-          titleTa: '',
-          titleEn: '',
-          category: 'GENERAL',
-          summaryTa: '',
-          summaryEn: '',
-          content: '',
-          eventDate: '',
-          eventLocation: '',
-        })
-        setShowNewsForm(false)
+        resetNewsForm()
       },
       'புதிய சமுதாய அறிவிப்பு வெற்றிகரமாக வெளியிடப்பட்டது!',
     )
@@ -1785,7 +1829,14 @@ export default function App() {
               </div>
               <button
                 type="button"
-                onClick={() => setShowNewsForm((prev) => !prev)}
+                onClick={() => {
+                  if (showNewsForm) {
+                    resetNewsForm()
+                  } else {
+                    setEditingNewsId(null)
+                    setShowNewsForm(true)
+                  }
+                }}
                 className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#15803D] hover:bg-[#14532D] text-white text-xs font-bold cursor-pointer"
               >
                 <PlusCircle className="w-4 h-4 text-[#FACC15]" />
@@ -1915,17 +1966,17 @@ export default function App() {
                 <div className="flex justify-end gap-2">
                   <button
                     type="button"
-                    onClick={() => setShowNewsForm(false)}
+                    onClick={resetNewsForm}
                     className="px-4 py-2 rounded-xl border border-[#CBD5E1] bg-white text-xs font-bold cursor-pointer"
                   >
                     ரத்து செய்
                   </button>
                   <button
                     type="submit"
-                    disabled={busyActionId === 'create-news'}
+                    disabled={busyActionId === 'create-news' || busyActionId === editingNewsId}
                     className="px-5 py-2 rounded-xl bg-[#15803D] hover:bg-[#14532D] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
                   >
-                    வெளியிடு (Publish)
+                    {editingNewsId ? 'சேமி (Save Changes)' : 'வெளியிடு (Publish)'}
                   </button>
                 </div>
               </form>
@@ -1970,6 +2021,15 @@ export default function App() {
                       <p className="text-xs text-[#475569] leading-relaxed">{article.summaryTa}</p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        disabled={busyActionId === article.id}
+                        onClick={() => handleStartEditNews(article)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] text-xs font-bold text-[#14532D] cursor-pointer"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        <span>திருத்து (Edit)</span>
+                      </button>
                       <button
                         type="button"
                         disabled={busyActionId === article.id}
