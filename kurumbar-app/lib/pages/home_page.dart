@@ -1238,7 +1238,167 @@ class _HomePageState extends State<HomePage> {
                 color: Colors.grey.shade700,
               ),
             ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                icon: const Icon(Icons.send_outlined, size: 16),
+                label: Text(
+                  isTa ? 'வினவல் அனுப்பு (Send Enquiry)' : 'Send Enquiry',
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: KurumbarDesignSystem.primaryGreen,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  _showEnquiryFormDialog(context, isTa);
+                },
+              ),
+            ),
           ],
+        ),
+      ),
+    );
+  }
+
+  void _showEnquiryFormDialog(BuildContext context, bool isTa) {
+    final nameCtrl = TextEditingController();
+    final mobileCtrl = TextEditingController();
+    final msgCtrl = TextEditingController();
+    String district = 'Salem (சேலம்)';
+    bool submitting = false;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => Padding(
+          padding: EdgeInsets.only(
+            left: 20,
+            right: 20,
+            top: 20,
+            bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isTa ? 'தொடர்பு வினவல் அனுப்புக' : 'Submit Contact Enquiry',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: nameCtrl,
+                  decoration: InputDecoration(
+                    labelText: isTa ? 'பெயர் *' : 'Name *',
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: mobileCtrl,
+                  keyboardType: TextInputType.phone,
+                  decoration: InputDecoration(
+                    labelText: isTa ? '10 இலக்க கைபேசி எண் *' : '10-digit Mobile *',
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: msgCtrl,
+                  maxLines: 3,
+                  decoration: InputDecoration(
+                    labelText: isTa ? 'செய்தி *' : 'Message *',
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: KurumbarDesignSystem.primaryGreen,
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: submitting
+                        ? null
+                        : () async {
+                            final name = nameCtrl.text.trim();
+                            final mobile = mobileCtrl.text.trim();
+                            final msg = msgCtrl.text.trim();
+                            if (name.length < 2 ||
+                                !RegExp(r'^[6-9]\d{9}$').hasMatch(mobile) ||
+                                msg.length < 5) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    isTa
+                                        ? 'பெயர், சரியான 10 இலக்க கைபேசி மற்றும் செய்தியை உள்ளிடவும்.'
+                                        : 'Enter valid name, 10-digit mobile, and message.',
+                                  ),
+                                ),
+                              );
+                              return;
+                            }
+                            setSheetState(() => submitting = true);
+                            final api = ProtectedRoutesApiService();
+                            try {
+                              final res = await api.makeRequest(
+                                path: '/contact',
+                                method: 'POST',
+                                body: {
+                                  'name': name,
+                                  'mobile': mobile,
+                                  'district': district,
+                                  'subject': 'Mobile App Enquiry',
+                                  'message': msg,
+                                },
+                              );
+                              if (ctx.mounted && res.isSuccess) {
+                                Navigator.of(ctx).pop();
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      isTa
+                                          ? 'வினவல் வெற்றிகரமாக அனுப்பப்பட்டது!'
+                                          : 'Enquiry submitted successfully!',
+                                    ),
+                                    backgroundColor:
+                                        KurumbarDesignSystem.primaryGreen,
+                                  ),
+                                );
+                              } else {
+                                setSheetState(() => submitting = false);
+                              }
+                            } finally {
+                              api.dispose();
+                            }
+                          },
+                    child: Text(
+                      submitting
+                          ? (isTa ? 'அனுப்புகிறது...' : 'Sending...')
+                          : (isTa ? 'அனுப்பு (Submit)' : 'Submit'),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

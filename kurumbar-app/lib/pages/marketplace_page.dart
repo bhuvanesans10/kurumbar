@@ -151,6 +151,13 @@ class _MarketplacePageState extends State<MarketplacePage> {
             color: KurumbarDesignSystem.primaryDark,
           ),
         ),
+        actions: [
+          IconButton(
+            tooltip: isTa ? 'புதிய பதிவு' : 'Post Listing',
+            icon: const Icon(Icons.add_circle_outline),
+            onPressed: () => _showPostSheet(context, isTa),
+          ),
+        ],
       ),
       body: Column(
         children: [
@@ -468,6 +475,187 @@ class _MarketplacePageState extends State<MarketplacePage> {
           ),
         );
       },
+    );
+  }
+
+  void _showPostSheet(BuildContext context, bool isTa) {
+    final isMarket = _selectedTab == 0;
+    final titleCtrl = TextEditingController();
+    final subCtrl = TextEditingController();
+    final extraCtrl = TextEditingController();
+    final phoneCtrl = TextEditingController();
+    bool submitting = false;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => Padding(
+          padding: EdgeInsets.only(
+            left: 20,
+            right: 20,
+            top: 20,
+            bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isMarket
+                      ? (isTa ? 'புதிய பொருள் பதிவிடுக' : 'Post Market Product')
+                      : (isTa ? 'புதிய வேலைவாய்ப்பு பதிவிடுக' : 'Post Job Vacancy'),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: titleCtrl,
+                  decoration: InputDecoration(
+                    labelText: isMarket
+                        ? (isTa ? 'பொருளின் பெயர் *' : 'Product Title *')
+                        : (isTa ? 'பணிப் பெயர் *' : 'Job Title *'),
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: subCtrl,
+                  decoration: InputDecoration(
+                    labelText: isMarket
+                        ? (isTa ? 'விற்பனையாளர் பெயர் *' : 'Seller Name *')
+                        : (isTa ? 'நிறுவனத்தின் பெயர் *' : 'Company Name *'),
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: extraCtrl,
+                  keyboardType:
+                      isMarket ? TextInputType.number : TextInputType.text,
+                  decoration: InputDecoration(
+                    labelText: isMarket
+                        ? (isTa ? 'விலை (₹) *' : 'Price (INR) *')
+                        : (isTa ? 'சம்பள விவரம்' : 'Salary Range'),
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: phoneCtrl,
+                  keyboardType: TextInputType.phone,
+                  decoration: InputDecoration(
+                    labelText: isTa
+                        ? '10 இலக்க கைபேசி எண் *'
+                        : '10-digit Mobile *',
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: KurumbarDesignSystem.primaryGreen,
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: submitting
+                        ? null
+                        : () async {
+                            final title = titleCtrl.text.trim();
+                            final sub = subCtrl.text.trim();
+                            final phone = phoneCtrl.text.trim();
+                            if (title.length < 2 ||
+                                sub.length < 2 ||
+                                !RegExp(r'^[6-9]\d{9}$').hasMatch(phone)) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    isTa
+                                        ? 'அனைத்து கட்டாய விவரங்களையும் சரியாக உள்ளிடவும்.'
+                                        : 'Please fill all required fields accurately.',
+                                  ),
+                                ),
+                              );
+                              return;
+                            }
+                            setSheetState(() => submitting = true);
+                            final api = ProtectedRoutesApiService();
+                            try {
+                              final res = isMarket
+                                  ? await api.makeRequest(
+                                      path: '/market',
+                                      method: 'POST',
+                                      body: {
+                                        'titleTa': title,
+                                        'titleEn': title,
+                                        'category': 'OTHER',
+                                        'price':
+                                            double.tryParse(extraCtrl.text.trim()) ??
+                                                0,
+                                        'sellerName': sub,
+                                        'sellerPhone': phone,
+                                        'sellerDistrict': 'Salem (சேலம்)',
+                                      },
+                                    )
+                                  : await api.makeRequest(
+                                      path: '/jobs',
+                                      method: 'POST',
+                                      body: {
+                                        'titleTa': title,
+                                        'titleEn': title,
+                                        'company': sub,
+                                        'district': 'Salem (சேலம்)',
+                                        'location': 'Tamil Nadu',
+                                        'salaryRange': extraCtrl.text.trim().isEmpty
+                                            ? null
+                                            : extraCtrl.text.trim(),
+                                        'contactPhone': phone,
+                                      },
+                                    );
+                              if (ctx.mounted && res.isSuccess) {
+                                Navigator.of(ctx).pop();
+                                _fetchLiveMarketAndJobs();
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      isTa
+                                          ? 'பதிவு வெற்றிகரமாகச் சேர்க்கப்பட்டது!'
+                                          : 'Listing posted successfully!',
+                                    ),
+                                    backgroundColor:
+                                        KurumbarDesignSystem.primaryGreen,
+                                  ),
+                                );
+                              } else {
+                                setSheetState(() => submitting = false);
+                              }
+                            } finally {
+                              api.dispose();
+                            }
+                          },
+                    child: Text(
+                      submitting
+                          ? (isTa ? 'சேமிக்கிறது...' : 'Posting...')
+                          : (isTa ? 'பதிவிடு (Post)' : 'Post'),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
