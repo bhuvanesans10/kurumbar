@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { getPublicApiBaseUrl } from "@/lib/apiConfig";
 import {
   TN_DISTRICTS_DATA,
   KULAM_OPTIONS,
@@ -542,9 +543,7 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
     let shouldAdvanceToCard = false;
 
     try {
-      const apiUrl = (
-        process.env.NEXT_PUBLIC_API_URL || "http://localhost:3005/api"
-      ).replace(/\/+$/, "");
+      const apiUrl = getPublicApiBaseUrl();
       const res = await fetch(`${apiUrl}/members`, {
         method: "POST",
         headers: {

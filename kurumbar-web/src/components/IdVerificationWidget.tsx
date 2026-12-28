@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import Image from "next/image";
 import jsQR from "jsqr";
+import { getPublicApiBaseUrl } from "@/lib/apiConfig";
 import {
   ShieldCheck,
   CheckCircle2,
@@ -109,7 +110,7 @@ export default function IdVerificationWidget({
       setSearched(true);
 
       try {
-        const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3005/api";
+        const apiUrl = getPublicApiBaseUrl();
         const res = await fetch(`${apiUrl}/members/verify/${encodeURIComponent(clean)}`);
 
         if (res.ok) {

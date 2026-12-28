@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import Image from "next/image";
 import { SAMPLE_NEWS } from "@/data/mockData";
+import { getPublicApiBaseUrl } from "@/lib/apiConfig";
 import {
   Bell,
   Calendar,
@@ -54,9 +55,7 @@ export default function NewsSection({ lang }: NewsProps) {
   useEffect(() => {
     const fetchNews = async () => {
       try {
-        const apiUrl = (
-          process.env.NEXT_PUBLIC_API_URL || "http://localhost:3005/api"
-        ).replace(/\/+$/, "");
+        const apiUrl = getPublicApiBaseUrl();
         const res = await fetch(`${apiUrl}/news?limit=50`);
         if (res.ok) {
           const data = (await res.json()) as {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { getPublicApiBaseUrl } from "@/lib/apiConfig";
 import {
   AlertCircle,
   ArrowLeft,
@@ -347,9 +348,7 @@ export default function MatrimonyRegistrationModal({
     };
 
     try {
-      const apiUrl = (
-        process.env.NEXT_PUBLIC_API_URL || "http://localhost:3005/api"
-      ).replace(/\/+$/, "");
+      const apiUrl = getPublicApiBaseUrl();
       const res = await fetch(`${apiUrl}/matrimony`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },

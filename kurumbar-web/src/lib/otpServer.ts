@@ -71,7 +71,7 @@ export function getBackendApiBaseUrl(): string | null {
     return "http://localhost:3005/api";
   }
 
-  return null;
+  return "https://kurumbar-api.vercel.app/api";
 }
 
 function getSmsProvider(): string {

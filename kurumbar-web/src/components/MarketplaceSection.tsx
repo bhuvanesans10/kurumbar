@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Image from "next/image";
 import { SAMPLE_MARKETPLACE, TN_DISTRICTS_DATA } from "@/data/mockData";
 import { fileToOptimizedDataUrl } from "@/lib/matrimonyBiodata";
+import { getPublicApiBaseUrl } from "@/lib/apiConfig";
 import {
   ShoppingBag,
   PhoneCall,
@@ -122,9 +123,7 @@ export default function MarketplaceSection({ lang }: MarketplaceProps) {
   useEffect(() => {
     const fetchMarket = async () => {
       try {
-        const apiUrl = (
-          process.env.NEXT_PUBLIC_API_URL || "http://localhost:3005/api"
-        ).replace(/\/+$/, "");
+        const apiUrl = getPublicApiBaseUrl();
         const res = await fetch(`${apiUrl}/market?limit=50`);
         if (res.ok) {
           const data = (await res.json()) as {
@@ -225,9 +224,7 @@ export default function MarketplaceSection({ lang }: MarketplaceProps) {
 
     setIsPosting(true);
     try {
-      const apiUrl = (
-        process.env.NEXT_PUBLIC_API_URL || "http://localhost:3005/api"
-      ).replace(/\/+$/, "");
+      const apiUrl = getPublicApiBaseUrl();
       const res = await fetch(`${apiUrl}/market`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { SAMPLE_JOBS, TN_DISTRICTS_DATA } from "@/data/mockData";
+import { getPublicApiBaseUrl } from "@/lib/apiConfig";
 import {
   Briefcase,
   Clock,
@@ -102,9 +103,7 @@ export default function JobsSection({ lang }: JobsProps) {
   useEffect(() => {
     const fetchJobs = async () => {
       try {
-        const apiUrl = (
-          process.env.NEXT_PUBLIC_API_URL || "http://localhost:3005/api"
-        ).replace(/\/+$/, "");
+        const apiUrl = getPublicApiBaseUrl();
         const res = await fetch(`${apiUrl}/jobs?limit=50`);
         if (res.ok) {
           const data = (await res.json()) as {
@@ -181,9 +180,7 @@ export default function JobsSection({ lang }: JobsProps) {
 
     setIsPosting(true);
     try {
-      const apiUrl = (
-        process.env.NEXT_PUBLIC_API_URL || "http://localhost:3005/api"
-      ).replace(/\/+$/, "");
+      const apiUrl = getPublicApiBaseUrl();
       const res = await fetch(`${apiUrl}/jobs`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },

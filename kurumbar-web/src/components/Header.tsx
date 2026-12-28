@@ -33,7 +33,7 @@ export default function Header({ lang, setLang }: HeaderProps) {
 
   const t = {
     ta: {
-      helpline: "சமூக உதவி எண்: +91 94432 12345 | support@kurumbar.org",
+      helpline: "சமூக உதவி எண்: +91 73053 47667 | support@kurumbar.org",
       verifyId: "உறுப்பினர் அட்டை சரிபார்ப்பு",
       home: "முகப்பு",
       about: "எங்களை பற்றி",
@@ -49,7 +49,7 @@ export default function Header({ lang, setLang }: HeaderProps) {
       login: "உள்நுழைவு",
     },
     en: {
-      helpline: "Community Helpline: +91 94432 12345 | support@kurumbar.org",
+      helpline: "Community Helpline: +91 73053 47667 | support@kurumbar.org",
       verifyId: "Verify Member ID",
       home: "Home",
       about: "About Us",
@@ -74,8 +74,8 @@ export default function Header({ lang, setLang }: HeaderProps) {
           <PhoneCall className="w-3.5 h-3.5 text-[#FACC15] shrink-0" />
           <span className="font-medium tracking-wide truncate text-[11px] sm:text-xs">
             <span className="hidden md:inline">{t.helpline}</span>
-            <span className="hidden sm:inline md:hidden">உதவி எண்: +91 94432 12345 | support@kurumbar.org</span>
-            <span className="sm:hidden">+91 94432 12345</span>
+            <span className="hidden sm:inline md:hidden">உதவி எண்: +91 73053 47667 | support@kurumbar.org</span>
+            <span className="sm:hidden">+91 73053 47667</span>
           </span>
         </div>
         <div className="flex items-center gap-2.5 sm:gap-4 shrink-0">
@@ -283,6 +283,13 @@ export default function Header({ lang, setLang }: HeaderProps) {
               className="px-3 py-2 rounded-lg text-sm font-bold text-[#1E293B] hover:bg-[#FAFAF5]"
             >
               {t.marketplace}
+            </Link>
+            <Link
+              href="/advertisements"
+              onClick={() => setMobileMenuOpen(false)}
+              className="px-3 py-2 rounded-lg text-sm font-bold text-[#14532D] bg-[#FEF9C3]/50 hover:bg-[#FEF9C3]"
+            >
+              {lang === "ta" ? "விளம்பரங்கள்" : "Ads"}
             </Link>
             <Link
               href="/jobs"

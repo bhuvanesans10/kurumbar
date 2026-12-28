@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { getPublicApiBaseUrl } from "@/lib/apiConfig";
 import {
   Briefcase,
   Calendar,
@@ -222,9 +223,7 @@ export default function MatrimonySection({ lang }: MatrimonyProps) {
   useEffect(() => {
     const fetchMatrimony = async () => {
       try {
-        const apiUrl = (
-          process.env.NEXT_PUBLIC_API_URL || "http://localhost:3005/api"
-        ).replace(/\/+$/, "");
+        const apiUrl = getPublicApiBaseUrl();
         const res = await fetch(`${apiUrl}/matrimony?limit=50`);
         if (res.ok) {
           const data = (await res.json()) as {
@@ -249,9 +248,7 @@ export default function MatrimonySection({ lang }: MatrimonyProps) {
     if (profile.hasHoroscope && !profile.horoscopeUrl) {
       setLoadingProfileDetail(true);
       try {
-        const apiUrl = (
-          process.env.NEXT_PUBLIC_API_URL || "http://localhost:3005/api"
-        ).replace(/\/+$/, "");
+        const apiUrl = getPublicApiBaseUrl();
         const res = await fetch(
           `${apiUrl}/matrimony/${encodeURIComponent(profile.id)}`,
         );
@@ -283,8 +280,7 @@ export default function MatrimonySection({ lang }: MatrimonyProps) {
     setLookupError("");
     setLookupLoading(true);
     try {
-      const apiUrl =
-        process.env.NEXT_PUBLIC_API_URL || "http://localhost:3005/api";
+      const apiUrl = getPublicApiBaseUrl();
       const res = await fetch(
         `${apiUrl}/matrimony/lookup/${encodeURIComponent(cleaned)}`,
       );
@@ -349,9 +345,7 @@ export default function MatrimonySection({ lang }: MatrimonyProps) {
       });
 
       const todayFormatted = formatTamilShortDate(null);
-      const apiUrl = (
-        process.env.NEXT_PUBLIC_API_URL || "http://localhost:3005/api"
-      ).replace(/\/+$/, "");
+      const apiUrl = getPublicApiBaseUrl();
       const res = await fetch(
         `${apiUrl}/matrimony/${encodeURIComponent(selectedProfile.id)}/horoscope`,
         {

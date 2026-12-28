@@ -124,8 +124,8 @@ export default function ContactSection({ lang }: ContactProps) {
     } catch {
       setSubmitError(
         isTa
-          ? "சேவையகத்தை தொடர்பு கொள்ள முடியவில்லை. தயவுசெய்து +91 94432 12345 என்ற எண்ணில் அழைக்கவும்."
-          : "Unable to reach the server right now. Please try again or call +91 94432 12345.",
+          ? "சேவையகத்தை தொடர்பு கொள்ள முடியவில்லை. தயவுசெய்து +91 73053 47667 என்ற எண்ணில் அழைக்கவும்."
+          : "Unable to reach the server right now. Please try again or call +91 73053 47667.",
       );
     } finally {
       setIsSubmitting(false);
