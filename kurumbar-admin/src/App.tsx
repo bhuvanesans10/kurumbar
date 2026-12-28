@@ -32,8 +32,12 @@ import {
   Megaphone,
   KeyRound,
   Pencil,
+  Image as ImageIcon,
+  Settings,
 } from 'lucide-react'
 import ShopAdsAdminTab from './components/ShopAdsAdminTab'
+import GalleryAdminTab from './components/GalleryAdminTab'
+import SiteSettingsAdminTab from './components/SiteSettingsAdminTab'
 import AdminAccountModal from './components/AdminAccountModal'
 import {
   formatTamilShortDate,
@@ -47,6 +51,7 @@ import {
   createAd,
   createNews,
   deleteAd,
+  deleteContactEnquiry,
   deleteJob,
   deleteMarket,
   deleteMatrimony,
@@ -56,12 +61,14 @@ import {
   fetchContactEnquiries,
   fetchCurrentAdmin,
   fetchDashboardStats,
+  fetchGalleryAll,
   fetchJobsAll,
   fetchMarketAll,
   fetchMatrimonyAll,
   fetchMatrimonyDetail,
   fetchMembers,
   fetchNewsAll,
+  fetchSiteSettings,
   getStoredAdminToken,
   loginAdmin,
   setStoredAdminToken,
@@ -75,11 +82,13 @@ import {
   updateNews,
   type AdminUserInfo,
   type ApiContactEnquiryRecord,
+  type ApiGalleryPhoto,
   type ApiJobRecord,
   type ApiMarketRecord,
   type ApiMemberRecord,
   type ApiNewsRecord,
   type ApiShopAdRecord,
+  type ApiSiteSettings,
   type DashboardStatsResponse,
   type ShopAdPayload,
 } from './lib/adminApi'
@@ -152,7 +161,16 @@ const NEWS_CATEGORY_LABELS: Record<ApiNewsRecord['category'], string> = {
   GENERAL: 'பொது அறிவிப்பு (General)',
 }
 
-type AdminTab = 'members' | 'matrimony' | 'marketplace' | 'ads' | 'jobs' | 'broadcast' | 'contact'
+type AdminTab =
+  | 'members'
+  | 'matrimony'
+  | 'marketplace'
+  | 'ads'
+  | 'jobs'
+  | 'broadcast'
+  | 'gallery'
+  | 'settings'
+  | 'contact'
 
 export default function App() {
   // Authentication State
@@ -199,6 +217,8 @@ export default function App() {
   const [jobsList, setJobsList] = useState<ApiJobRecord[]>([])
   const [newsList, setNewsList] = useState<ApiNewsRecord[]>([])
   const [enquiriesList, setEnquiriesList] = useState<ApiContactEnquiryRecord[]>([])
+  const [galleryPhotos, setGalleryPhotos] = useState<ApiGalleryPhoto[]>([])
+  const [siteSettings, setSiteSettings] = useState<ApiSiteSettings | null>(null)
 
   // Create / Edit News Form State
   const [showNewsForm, setShowNewsForm] = useState<boolean>(false)
@@ -246,6 +266,8 @@ export default function App() {
       setJobsList([])
       setNewsList([])
       setEnquiriesList([])
+      setGalleryPhotos([])
+      setSiteSettings(null)
       if (reason) {
         showToast(reason, true)
       }
@@ -266,6 +288,8 @@ export default function App() {
         jobsRes,
         newsRes,
         contactRes,
+        galleryRes,
+        settingsRes,
       ] = await Promise.all([
         fetchDashboardStats(),
         fetchMembers(),
@@ -275,6 +299,8 @@ export default function App() {
         fetchJobsAll(),
         fetchNewsAll(),
         fetchContactEnquiries(),
+        fetchGalleryAll(),
+        fetchSiteSettings(),
       ])
       setStats(statsRes)
       setMembers(Array.isArray(membersRes?.items) ? membersRes.items : [])
@@ -284,6 +310,8 @@ export default function App() {
       setJobsList(Array.isArray(jobsRes?.items) ? jobsRes.items : [])
       setNewsList(Array.isArray(newsRes?.items) ? newsRes.items : [])
       setEnquiriesList(Array.isArray(contactRes?.items) ? contactRes.items : [])
+      setGalleryPhotos(Array.isArray(galleryRes) ? galleryRes : [])
+      setSiteSettings(settingsRes ?? null)
     } catch (err) {
       if (err instanceof AdminUnauthorizedError) {
         handleSignOut('அமர்வு காலாவதியானது. மீண்டும் உள்நுழையவும் (Session expired).')
@@ -1195,6 +1223,18 @@ export default function App() {
                 label: 'செய்திகள் & அறிவிப்பு',
                 icon: Bell,
                 count: newsList.length,
+              },
+              {
+                id: 'gallery' as const,
+                label: 'புகைப்படங்கள் (Gallery)',
+                icon: ImageIcon,
+                count: galleryPhotos.length,
+              },
+              {
+                id: 'settings' as const,
+                label: 'தள அமைப்புகள் (CMS)',
+                icon: Settings,
+                count: 0,
               },
               {
                 id: 'contact' as const,
@@ -2198,12 +2238,49 @@ export default function App() {
                           தீர்க்கப்பட்டது (Resolve)
                         </button>
                       )}
+                      <button
+                        type="button"
+                        disabled={busyActionId === enq.id}
+                        onClick={() => {
+                          if (!window.confirm(`"${enq.name}" வினவலை நீக்கவா?`)) return
+                          void runMutation(
+                            enq.id,
+                            async () => {
+                              await deleteContactEnquiry(enq.id)
+                              setEnquiriesList((prev) => prev.filter((x) => x.id !== enq.id))
+                            },
+                            'வினவல் நீக்கப்பட்டது.',
+                          )
+                        }}
+                        className="ml-auto p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 cursor-pointer"
+                        title="Delete Enquiry"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
                     </div>
                   </div>
                 ))}
               </div>
             )}
           </div>
+        )}
+
+        {activeTab === 'gallery' && (
+          <GalleryAdminTab
+            photos={galleryPhotos}
+            setPhotos={setGalleryPhotos}
+            busyActionId={busyActionId}
+            runMutation={runMutation}
+          />
+        )}
+
+        {activeTab === 'settings' && (
+          <SiteSettingsAdminTab
+            settings={siteSettings}
+            setSettings={setSiteSettings}
+            busyActionId={busyActionId}
+            runMutation={runMutation}
+          />
         )}
 
         {/* TAB 7: BRAND & SHOP ADVERTISEMENTS */}

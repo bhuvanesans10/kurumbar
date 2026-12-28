@@ -518,3 +518,195 @@ export async function createAdminUser(payload: {
     body: JSON.stringify(payload),
   })
 }
+
+export async function updateMember(
+  id: string,
+  payload: Partial<{
+    nameTa: string
+    nameEn: string
+    district: string
+    constituency: string
+    address: string
+    pincode: string
+    kulam: string
+    kuladeivam: string
+    education: string
+    jobTitle: string
+    bloodGroup: string
+    fatherName: string
+  }>,
+): Promise<ApiMemberRecord> {
+  return apiRequest<ApiMemberRecord>(`/members/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function updateMatrimony(
+  id: string,
+  payload: Partial<
+    Pick<
+      MatrimonyBiodataProfile,
+      | 'nameTa'
+      | 'nameEn'
+      | 'age'
+      | 'height'
+      | 'education'
+      | 'profession'
+      | 'income'
+      | 'kulam'
+      | 'subKulam'
+      | 'kuladeivam'
+      | 'raasi'
+      | 'nakshatram'
+      | 'district'
+      | 'city'
+      | 'expectations'
+    >
+  >,
+): Promise<MatrimonyBiodataProfile> {
+  return apiRequest<MatrimonyBiodataProfile>(`/matrimony/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function updateMarket(
+  id: string,
+  payload: Partial<{
+    titleTa: string
+    titleEn: string
+    category: string
+    price: number
+    unit: string
+    sellerName: string
+    sellerPhone: string
+    sellerDistrict: string
+    location: string
+    descriptionTa: string
+    descriptionEn: string
+  }>,
+): Promise<ApiMarketRecord> {
+  return apiRequest<ApiMarketRecord>(`/market/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function updateJob(
+  id: string,
+  payload: Partial<{
+    titleTa: string
+    titleEn: string
+    company: string
+    location: string
+    district: string
+    jobType: string
+    salaryRange: string
+    experience: string
+    contactPhone: string
+    contactEmail: string
+    description: string
+  }>,
+): Promise<ApiJobRecord> {
+  return apiRequest<ApiJobRecord>(`/jobs/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function deleteContactEnquiry(
+  id: string,
+): Promise<{ deleted: boolean; id: string }> {
+  return apiRequest<{ deleted: boolean; id: string }>(`/contact/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  })
+}
+
+export interface ApiSiteSettings {
+  id: string
+  helplinePhone: string
+  whatsappNumber: string
+  contactEmail: string
+  supportEmail: string
+  officeAddressTa: string
+  officeAddressEn: string
+  heroTitleTa: string
+  heroTitleEn: string
+  heroSubtitleTa: string
+  heroSubtitleEn: string
+  aboutTitleTa: string
+  aboutTitleEn: string
+  aboutBodyTa: string
+  aboutBodyEn: string
+  aboutImageUrl: string
+  updatedAt?: string
+}
+
+export async function fetchSiteSettings(): Promise<ApiSiteSettings> {
+  return apiRequest<ApiSiteSettings>('/site-settings', {}, false)
+}
+
+export async function updateSiteSettings(
+  payload: Partial<Omit<ApiSiteSettings, 'id' | 'updatedAt'>>,
+): Promise<ApiSiteSettings> {
+  return apiRequest<ApiSiteSettings>('/site-settings', {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  })
+}
+
+export interface ApiGalleryPhoto {
+  id: string
+  titleTa: string
+  titleEn?: string | null
+  category: string
+  imageUrl: string
+  sortOrder: number
+  isPublished: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export async function fetchGalleryAll(): Promise<ApiGalleryPhoto[]> {
+  return apiRequest<ApiGalleryPhoto[]>('/gallery/admin/all')
+}
+
+export async function createGalleryPhoto(payload: {
+  titleTa: string
+  titleEn?: string
+  category?: string
+  imageUrl: string
+  sortOrder?: number
+  isPublished?: boolean
+}): Promise<ApiGalleryPhoto> {
+  return apiRequest<ApiGalleryPhoto>('/gallery', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function updateGalleryPhoto(
+  id: string,
+  payload: Partial<{
+    titleTa: string
+    titleEn: string
+    category: string
+    imageUrl: string
+    sortOrder: number
+    isPublished: boolean
+  }>,
+): Promise<ApiGalleryPhoto> {
+  return apiRequest<ApiGalleryPhoto>(`/gallery/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function deleteGalleryPhoto(
+  id: string,
+): Promise<{ deleted: boolean; id: string }> {
+  return apiRequest<{ deleted: boolean; id: string }>(`/gallery/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  })
+}
