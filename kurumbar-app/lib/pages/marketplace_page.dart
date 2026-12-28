@@ -91,6 +91,7 @@ class _MarketplacePageState extends State<MarketplacePage> {
                       ? 'கைத்தறி (Handloom)'
                       : 'இயற்கை உணவு',
               'rating': '5.0 ★',
+              'sellerPhone': (m['sellerPhone'] ?? '').toString(),
               'image': resolveCommunityImagePath(
                 m['imageUrl']?.toString(),
                 fallbackAsset: 'assets/images/realistic/wool_kambli.jpg',
@@ -313,12 +314,16 @@ class _MarketplacePageState extends State<MarketplacePage> {
                             ),
                           ),
                           onPressed: () {
+                            final phone = (product['sellerPhone'] ?? '').trim();
+                            final displayPhone = phone.isNotEmpty
+                                ? (phone.startsWith('+') ? phone : '+91 $phone')
+                                : '+91 73053 47667';
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(
                                   isTa
-                                      ? 'விற்பனையாளர் தொடர்பு எண்: +91 94432 12345'
-                                      : 'Seller contact: +91 94432 12345',
+                                      ? 'விற்பனையாளர் தொடர்பு எண்: $displayPhone'
+                                      : 'Seller contact: $displayPhone',
                                 ),
                                 backgroundColor:
                                     KurumbarDesignSystem.primaryGreen,

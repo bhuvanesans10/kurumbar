@@ -22,6 +22,59 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   int _currentIndex = 0;
+  List<Map<String, String>> _newsItems = const [
+    {
+      'titleTa': 'தமிழ்நாடு குறும்பர் சமுதாய மாநில மாநாடு - 2026',
+      'titleEn': 'Tamil Nadu Kurumbar State Conference - 2026',
+      'date': '28 நவம்பர் 2026 • சேலம்',
+      'tag': 'மாநாடு',
+    },
+    {
+      'titleTa': 'பாரம்பரிய கைத்தறி கம்பளி நெசவாளர்களுக்கு அரசு மானியம்',
+      'titleEn': 'Government Welfare Subsidy for Traditional Wool Weavers',
+      'date': '22 நவம்பர் 2026 • தமிழ்நாடு அரசு',
+      'tag': 'நலத்திட்டம்',
+    },
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchLiveNews();
+  }
+
+  Future<void> _fetchLiveNews() async {
+    final api = ProtectedRoutesApiService();
+    try {
+      final res = await api.makeRequest(path: '/news?limit=10');
+      if (res.isSuccess && res.data is Map<String, dynamic>) {
+        final items = (res.data as Map<String, dynamic>)['items'];
+        if (items is List && items.isNotEmpty) {
+          final mapped = items
+              .whereType<Map<String, dynamic>>()
+              .map((n) {
+                final date = (n['eventDate'] ?? '').toString().trim();
+                final loc = (n['eventLocation'] ?? '').toString().trim();
+                final meta = [date, loc].where((s) => s.isNotEmpty).join(' • ');
+                return {
+                  'titleTa': (n['titleTa'] ?? '').toString(),
+                  'titleEn': (n['titleEn'] ?? n['titleTa'] ?? '').toString(),
+                  'date': meta.isNotEmpty ? meta : 'சமுதாய அறிவிப்பு',
+                  'tag': (n['category'] ?? 'GENERAL').toString(),
+                };
+              })
+              .toList();
+          if (mounted && mapped.isNotEmpty) {
+            setState(() => _newsItems = mapped);
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('Error fetching live news: $e');
+    } finally {
+      api.dispose();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -606,29 +659,30 @@ class _HomePageState extends State<HomePage> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        isTa ? 'அனைத்தும் பார்க்க' : 'View All',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: KurumbarDesignSystem.primaryGreen,
+                      InkWell(
+                        onTap: () => _showNewsDialog(context, isTa),
+                        child: Text(
+                          isTa ? 'அனைத்தும் பார்க்க' : 'View All',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: KurumbarDesignSystem.primaryGreen,
+                          ),
                         ),
                       ),
                     ],
                   ),
                   const Divider(height: 20),
-                  _newsItem(
-                    title: 'தமிழ்நாடு குறும்பர் சமுதாய மாநில மாநாடு - 2026',
-                    date: '28 நவம்பர் 2026 • சேலம்',
-                    tag: 'மாநாடு',
-                  ),
-                  const SizedBox(height: 10),
-                  _newsItem(
-                    title:
-                        'பாரம்பரிய கைத்தறி கம்பளி நெசவாளர்களுக்கு அரசு மானியம்',
-                    date: '22 நவம்பர் 2026 • தமிழ்நாடு அரசு',
-                    tag: 'நலத்திட்டம்',
-                  ),
+                  ..._newsItems.take(2).expand((item) sync* {
+                    yield _newsItem(
+                      title: isTa
+                          ? (item['titleTa'] ?? '')
+                          : (item['titleEn'] ?? item['titleTa'] ?? ''),
+                      date: item['date'] ?? '',
+                      tag: item['tag'] ?? '',
+                    );
+                    yield const SizedBox(height: 10);
+                  }),
                 ],
               ),
             ),
@@ -1073,22 +1127,22 @@ class _HomePageState extends State<HomePage> {
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
             const Divider(height: 20),
-            _newsItem(
-              title: 'மாநில மாநாடு 2026 - சேலம்',
-              date: '28 நவம்பர் 2026',
-              tag: 'மாநாடு',
-            ),
-            const SizedBox(height: 12),
-            _newsItem(
-              title: 'கைத்தறி கம்பளி நெசவாளர் நல நிதி',
-              date: '22 நவம்பர் 2026',
-              tag: 'நலத்திட்டம்',
-            ),
-            const SizedBox(height: 12),
-            _newsItem(
-              title: 'இளைஞர் கல்வி உதவித்தொகை விண்ணப்பம்',
-              date: '15 நவம்பர் 2026',
-              tag: 'கல்வி',
+            Flexible(
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: _newsItems.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 12),
+                itemBuilder: (_, index) {
+                  final item = _newsItems[index];
+                  return _newsItem(
+                    title: isTa
+                        ? (item['titleTa'] ?? '')
+                        : (item['titleEn'] ?? item['titleTa'] ?? ''),
+                    date: item['date'] ?? '',
+                    tag: item['tag'] ?? '',
+                  );
+                },
+              ),
             ),
           ],
         ),
