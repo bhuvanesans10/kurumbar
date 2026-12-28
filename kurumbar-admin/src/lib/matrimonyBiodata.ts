@@ -59,7 +59,7 @@ export const DEFAULT_BIODATA_HEADER: BiodataHeaderConfig = {
   centerTitleTa: 'குறும்பர் திருமண தகவல் மையம்',
   deityInvocationTa: 'ஸ்ரீ வீரப்பத்திர சுவாமி துணை',
   regionTa: 'தமிழ்நாடு',
-  contactNo: '+91 94432 12345',
+  contactNo: '+91 73053 47667',
   feeNoteTa: 'பதிவு கட்டணம் : இலவசம் (குறும்பர் சமுதாய நல தளம்)',
   leftEmblemUrl: OFFICIAL_BIODATA_LOGO_URL,
   rightEmblemUrl: OFFICIAL_BIODATA_LOGO_URL,

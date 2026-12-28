@@ -1,6 +1,7 @@
 import axios from 'axios'
+import { getApiBaseUrl } from './adminApi'
 
 export const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:3005/api',
+  baseURL: getApiBaseUrl(),
   withCredentials: true,
 })
