@@ -43,6 +43,12 @@ export class AdminUnauthorizedError extends Error {
   }
 }
 
+import {
+  decryptEnvelope,
+  encryptPayload,
+  isEncryptedEnvelope,
+} from './secureTransport'
+
 export interface AdminUserInfo {
   id: string
   email: string
@@ -155,7 +161,25 @@ async function apiRequest<T>(
 ): Promise<T> {
   const token = getStoredAdminToken()
   const headers = new Headers(options.headers)
-  if (!headers.has('Content-Type') && options.body) {
+  const hasSubtle = typeof crypto !== 'undefined' && Boolean(crypto.subtle)
+  let body = options.body
+
+  if (hasSubtle) {
+    headers.set('X-Encrypt-Response', '1')
+    if (typeof body === 'string' && body.trim().startsWith('{')) {
+      try {
+        const parsed = JSON.parse(body) as unknown
+        const envelope = await encryptPayload(parsed)
+        body = JSON.stringify(envelope)
+        headers.set('X-Encrypt-Payload', '1')
+        headers.set('Content-Type', 'application/json')
+      } catch {
+        // Keep original body if not valid JSON
+      }
+    }
+  }
+
+  if (!headers.has('Content-Type') && body) {
     headers.set('Content-Type', 'application/json')
   }
   if (requireAuth && token) {
@@ -165,13 +189,22 @@ async function apiRequest<T>(
   const res = await fetch(`${getApiBaseUrl()}${path}`, {
     ...options,
     headers,
+    body,
   })
+
+  const parseBody = async (): Promise<unknown> => {
+    const raw = (await res.json()) as unknown
+    if (isEncryptedEnvelope(raw)) {
+      return decryptEnvelope(raw)
+    }
+    return raw
+  }
 
   if (res.status === 401) {
     if (requireAuth) {
       setStoredAdminToken(null)
     }
-    const errBody = (await res.json().catch(() => ({}))) as { message?: string | string[] }
+    const errBody = (await parseBody().catch(() => ({}))) as { message?: string | string[] }
     const msg = Array.isArray(errBody.message)
       ? errBody.message.join(', ')
       : errBody.message || 'Authentication failed. Please sign in again.'
@@ -179,14 +212,14 @@ async function apiRequest<T>(
   }
 
   if (!res.ok) {
-    const errBody = (await res.json().catch(() => ({}))) as { message?: string | string[] }
+    const errBody = (await parseBody().catch(() => ({}))) as { message?: string | string[] }
     const msg = Array.isArray(errBody.message)
       ? errBody.message.join(', ')
       : errBody.message || `Request failed with HTTP ${res.status}`
     throw new Error(msg)
   }
 
-  return (await res.json()) as T
+  return (await parseBody()) as T
 }
 
 export async function loginAdmin(
