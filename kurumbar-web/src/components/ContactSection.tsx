@@ -26,6 +26,15 @@ export default function ContactSection({ lang }: ContactProps) {
   const settings = useSiteSettings();
   const [submitted, setSubmitted] = useState<boolean>(false);
   const [ticketId, setTicketId] = useState<string>("");
+  const [submittedEnquiry, setSubmittedEnquiry] = useState<{
+    id: string;
+    name: string;
+    mobile: string;
+    district: string;
+    subject: string;
+    message: string;
+    emailSent: boolean;
+  } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [submitError, setSubmitError] = useState<string>("");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -84,17 +93,18 @@ export default function ContactSection({ lang }: ContactProps) {
     setIsSubmitting(true);
 
     try {
+      const payload = {
+        name: contactData.name.trim(),
+        mobile: contactData.mobile.trim(),
+        district: contactData.district.trim(),
+        subject: contactData.subject.trim(),
+        message: contactData.message.trim(),
+      };
       const apiUrl = getPublicApiBaseUrl();
       const res = await fetch(`${apiUrl}/contact`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: contactData.name.trim(),
-          mobile: contactData.mobile.trim(),
-          district: contactData.district.trim(),
-          subject: contactData.subject.trim(),
-          message: contactData.message.trim(),
-        }),
+        body: JSON.stringify(payload),
       });
 
       if (!res.ok) {
@@ -113,8 +123,15 @@ export default function ContactSection({ lang }: ContactProps) {
         return;
       }
 
-      const data = (await res.json()) as { id?: string };
-      setTicketId(data.id || "");
+      const data = (await res.json()) as { id?: string; emailSent?: boolean };
+      const savedId = data.id || "";
+      const savedDetails = {
+        id: savedId,
+        ...payload,
+        emailSent: Boolean(data.emailSent),
+      };
+      setTicketId(savedId);
+      setSubmittedEnquiry(savedDetails);
       setSubmitted(true);
       setContactData({
         name: "",
@@ -123,6 +140,18 @@ export default function ContactSection({ lang }: ContactProps) {
         subject: "Member Registration",
         message: "",
       });
+
+      const waMessage = [
+        "வணக்கம்! குறும்பர் சமுதாய இணையதள வினவல்:",
+        ...(savedId ? [`பதிவு எண்: ${savedId}`] : []),
+        `பெயர்: ${savedDetails.name}`,
+        `கைபேசி: ${savedDetails.mobile}`,
+        `மாவட்டம்: ${savedDetails.district}`,
+        `கோரிக்கை வகை: ${savedDetails.subject}`,
+        `செய்தி: ${savedDetails.message}`,
+      ].join("\n");
+      const waUrl = buildKurumbarWhatsAppUrl(waMessage, settings.whatsappNumber);
+      window.open(waUrl, "_blank", "noopener,noreferrer");
     } catch {
       setSubmitError(
         isTa
@@ -259,7 +288,20 @@ export default function ContactSection({ lang }: ContactProps) {
                   <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
                     <a
                       href={buildKurumbarWhatsAppUrl(
-                        `குறும்பர் இணையதள வினவல்${ticketId ? ` (${ticketId})` : ""}: விரைவான உதவி தேவை.`,
+                        submittedEnquiry
+                          ? [
+                              "வணக்கம்! குறும்பர் சமுதாய இணையதள வினவல்:",
+                              ...(submittedEnquiry.id
+                                ? [`பதிவு எண்: ${submittedEnquiry.id}`]
+                                : []),
+                              `பெயர்: ${submittedEnquiry.name}`,
+                              `கைபேசி: ${submittedEnquiry.mobile}`,
+                              `மாவட்டம்: ${submittedEnquiry.district}`,
+                              `கோரிக்கை வகை: ${submittedEnquiry.subject}`,
+                              `செய்தி: ${submittedEnquiry.message}`,
+                            ].join("\n")
+                          : `குறும்பர் இணையதள வினவல்${ticketId ? ` (${ticketId})` : ""}: விரைவான உதவி தேவை.`,
+                        settings.whatsappNumber,
                       )}
                       target="_blank"
                       rel="noopener noreferrer"
@@ -268,8 +310,32 @@ export default function ContactSection({ lang }: ContactProps) {
                       <MessageCircle className="w-4 h-4" />
                       <span>
                         {isTa
-                          ? "WhatsApp-ல் உடனே அனுப்ப (+91 73053 47667)"
-                          : "Send via WhatsApp (+91 73053 47667)"}
+                          ? `WhatsApp-ல் அனுப்ப (${settings.helplinePhone})`
+                          : `Send via WhatsApp (${settings.helplinePhone})`}
+                      </span>
+                    </a>
+                    <a
+                      href={`mailto:${encodeURIComponent(settings.contactEmail)},${encodeURIComponent(settings.supportEmail)}?subject=${encodeURIComponent(
+                        `[Kurumbar Enquiry] ${submittedEnquiry?.subject || "General Query"} - ${submittedEnquiry?.name || ""}`,
+                      )}&body=${encodeURIComponent(
+                        submittedEnquiry
+                          ? [
+                              `Reference ID: ${submittedEnquiry.id || "N/A"}`,
+                              `Name: ${submittedEnquiry.name}`,
+                              `Mobile: ${submittedEnquiry.mobile}`,
+                              `District: ${submittedEnquiry.district}`,
+                              `Subject: ${submittedEnquiry.subject}`,
+                              "",
+                              "Message:",
+                              submittedEnquiry.message,
+                            ].join("\n")
+                          : "",
+                      )}`}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#14532D] hover:bg-[#15803D] text-white text-xs font-extrabold shadow-xs"
+                    >
+                      <Mail className="w-4 h-4 text-[#FACC15]" />
+                      <span>
+                        {isTa ? "மின்னஞ்சல் அனுப்ப (Send Email)" : "Send via Email"}
                       </span>
                     </a>
                     <button
@@ -277,6 +343,7 @@ export default function ContactSection({ lang }: ContactProps) {
                       onClick={() => {
                         setSubmitted(false);
                         setTicketId("");
+                        setSubmittedEnquiry(null);
                       }}
                       className="text-xs font-bold text-[#15803D] underline cursor-pointer"
                     >
