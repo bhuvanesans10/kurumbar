@@ -64,8 +64,15 @@ export class MatrimonyController {
     summary:
       "Lookup matrimony profile by registration profileId (e.g. KMP-M-101)",
   })
-  async findByProfileId(@Param("profileId") profileId: string) {
-    return this.matrimonyService.findByProfileId(profileId);
+  async findByProfileId(
+    @Param("profileId") profileId: string,
+    @Req() req?: AuthenticatedFastifyRequest,
+  ) {
+    return this.matrimonyService.findByProfileId(
+      profileId,
+      isAdminRole(req?.user?.role),
+      Boolean(req?.user),
+    );
   }
 
   @Get(":id")
@@ -73,8 +80,15 @@ export class MatrimonyController {
   @ApiOperation({
     summary: "Get full matrimony profile by ID (including horoscope)",
   })
-  async findOne(@Param("id") id: string) {
-    return this.matrimonyService.findById(id);
+  async findOne(
+    @Param("id") id: string,
+    @Req() req?: AuthenticatedFastifyRequest,
+  ) {
+    return this.matrimonyService.findById(
+      id,
+      isAdminRole(req?.user?.role),
+      Boolean(req?.user),
+    );
   }
 
   @Patch(":id/horoscope")

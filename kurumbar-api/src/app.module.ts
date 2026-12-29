@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { APP_GUARD } from "@nestjs/core";
+import { APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import { ConfigModule } from "@nestjs/config";
 import { SentryModule } from "@sentry/nestjs/setup";
 import { LoggerModule } from "./common/logger/logger.module";
@@ -20,6 +20,7 @@ import { AdsModule } from "./ads/ads.module";
 import { SiteSettingsModule } from "./site-settings/site-settings.module";
 import { GalleryModule } from "./gallery/gallery.module";
 import { ShutdownObserver } from "./util/middlewares/shutdown-observer";
+import { PayloadEncryptionInterceptor } from "./common/interceptors/payload-encryption.interceptor";
 
 @Module({
   imports: [
@@ -50,6 +51,10 @@ import { ShutdownObserver } from "./util/middlewares/shutdown-observer";
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: PayloadEncryptionInterceptor,
     },
   ],
 })

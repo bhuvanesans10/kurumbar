@@ -426,7 +426,11 @@ describe("MatrimonyService", () => {
         mockPendingProfile,
       );
 
-      const result = await service.findById("clmatpending01");
+      await expect(service.findById("clmatpending01")).rejects.toThrow(
+        NotFoundException,
+      );
+
+      const result = await service.findById("clmatpending01", true, true);
       expect(result.contactPhone).toBe("98653*****");
       expect(result.isPhoneVisible).toBe(false);
     });

@@ -56,8 +56,11 @@ export class JobsController {
   @Get(":id")
   @Public()
   @ApiOperation({ summary: "Get job details by ID" })
-  async findOne(@Param("id") id: string) {
-    return this.jobsService.findById(id);
+  async findOne(
+    @Param("id") id: string,
+    @Req() req?: AuthenticatedFastifyRequest,
+  ) {
+    return this.jobsService.findById(id, isAdminRole(req?.user?.role));
   }
 
   @Patch(":id")

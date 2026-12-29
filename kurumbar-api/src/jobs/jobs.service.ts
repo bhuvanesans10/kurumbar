@@ -92,12 +92,12 @@ export class JobsService {
     };
   }
 
-  async findById(id: string) {
+  async findById(id: string, isAdmin: boolean = false) {
     const job = await this.prisma.jobPosting.findUnique({
       where: { id },
     });
 
-    if (!job) {
+    if (!job || (!isAdmin && job.status !== JobStatus.ACTIVE)) {
       throw new NotFoundException(`Job posting with ID "${id}" was not found.`);
     }
 

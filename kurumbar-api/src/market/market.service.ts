@@ -100,12 +100,12 @@ export class MarketService {
     };
   }
 
-  async findById(id: string) {
+  async findById(id: string, isAdmin: boolean = false) {
     const product = await this.prisma.marketProduct.findUnique({
       where: { id },
     });
 
-    if (!product) {
+    if (!product || (!isAdmin && product.status !== ProductStatus.ACTIVE)) {
       throw new NotFoundException(
         `Market product with ID "${id}" was not found.`,
       );

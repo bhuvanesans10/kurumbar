@@ -31,6 +31,10 @@ import {
 import fastifyCompress from "@fastify/compress";
 import * as zlib from "zlib";
 import { GlobalBadRequestFilter } from "./global-exceptions";
+import {
+  decryptTransportEnvelope,
+  type EncryptedEnvelope,
+} from "./common/interceptors/payload-encryption.interceptor";
 import EventEmitter from "events";
 import { ConfigService } from "@nestjs/config";
 import fastifyCookie from "@fastify/cookie";
@@ -155,6 +159,14 @@ async function main(
     app.enableCors({
       origin,
       methods: "GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS",
+      allowedHeaders: [
+        "Content-Type",
+        "Authorization",
+        "X-Requested-With",
+        "X-Otp-Verification-Token",
+        "X-Encrypt-Response",
+        "X-Encrypt-Payload",
+      ],
       credentials: true,
       maxAge: 86400,
     });
@@ -172,6 +184,24 @@ async function main(
   await app.register(fastifyCookie, {
     secret: cookieSignSecret,
   });
+
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .addHook("preValidation", async (request) => {
+      const encryptHeader = request.headers?.["x-encrypt-payload"];
+      if (encryptHeader !== "1") return;
+      const body = request.body as Partial<EncryptedEnvelope> | undefined;
+      if (
+        body &&
+        body._enc === 1 &&
+        typeof body.iv === "string" &&
+        typeof body.tag === "string" &&
+        typeof body.data === "string"
+      ) {
+        request.body = decryptTransportEnvelope(body as EncryptedEnvelope);
+      }
+    });
 
   app.useGlobalPipes(
     new ValidationPipe({
@@ -213,7 +243,7 @@ async function main(
     });
   }
 
-  if (isSwagger) {
+  if (isSwagger && corsEnv !== "PROD") {
     const document = SwaggerModule.createDocument(app, swaggerDocumentOptions);
     Object.values((document as OpenAPIObject).paths).forEach((path: any) => {
       Object.values(path).forEach((method: any) => {

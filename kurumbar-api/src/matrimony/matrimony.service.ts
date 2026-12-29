@@ -103,18 +103,20 @@ export class MatrimonyService {
 
   serializeProfile(
     profile: MatrimonySerializableRecord,
+    options?: { isAuthenticated?: boolean },
   ): SerializedMatrimonyProfile {
     const hasHoroscope = Boolean(
       profile.hasHoroscope ||
       (profile.horoscopeUrl && profile.horoscopeUrl.trim().length > 0),
     );
+    const isAuthenticated = Boolean(options?.isAuthenticated);
     const isPhoneVisible =
       profile.status === MatrimonyStatus.APPROVED && hasHoroscope;
     const maskedPhone = this.maskPhoneNumber(profile.contactPhone);
 
     return {
       ...profile,
-      horoscopeUrl: profile.horoscopeUrl ?? null,
+      horoscopeUrl: isAuthenticated ? (profile.horoscopeUrl ?? null) : null,
       contactPhone: isPhoneVisible ? profile.contactPhone : maskedPhone,
       maskedPhone,
       isPhoneVisible,
@@ -307,7 +309,9 @@ export class MatrimonyService {
     ]);
 
     return {
-      items: rawItems.map((item) => this.serializeProfile(item)),
+      items: rawItems.map((item) =>
+        this.serializeProfile(item, { isAuthenticated: isAdmin }),
+      ),
       total,
       page,
       limit,
@@ -343,22 +347,28 @@ export class MatrimonyService {
     );
   }
 
-  async findById(id: string): Promise<SerializedMatrimonyProfile> {
+  async findById(
+    id: string,
+    isAdmin: boolean = false,
+    isAuthenticated: boolean = false,
+  ): Promise<SerializedMatrimonyProfile> {
     const profile = await this.prisma.matrimonyProfile.findUnique({
       where: { id },
     });
 
-    if (!profile) {
+    if (!profile || (!isAdmin && profile.status !== MatrimonyStatus.APPROVED)) {
       throw new NotFoundException(
         `Matrimony profile with ID "${id}" was not found.`,
       );
     }
 
-    return this.serializeProfile(profile);
+    return this.serializeProfile(profile, { isAuthenticated });
   }
 
   async findByProfileId(
     profileId: string,
+    isAdmin: boolean = false,
+    isAuthenticated: boolean = false,
   ): Promise<SerializedMatrimonyProfile> {
     const trimmed = profileId.trim();
     const profile = await this.prisma.matrimonyProfile.findFirst({
@@ -370,13 +380,13 @@ export class MatrimonyService {
       },
     });
 
-    if (!profile) {
+    if (!profile || (!isAdmin && profile.status !== MatrimonyStatus.APPROVED)) {
       throw new NotFoundException(
         `Matrimony profile "${profileId}" was not found.`,
       );
     }
 
-    return this.serializeProfile(profile);
+    return this.serializeProfile(profile, { isAuthenticated });
   }
 
   async updateHoroscope(

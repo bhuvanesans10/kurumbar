@@ -56,8 +56,11 @@ export class MarketController {
   @Get(":id")
   @Public()
   @ApiOperation({ summary: "Get product details by ID" })
-  async findOne(@Param("id") id: string) {
-    return this.marketService.findById(id);
+  async findOne(
+    @Param("id") id: string,
+    @Req() req?: AuthenticatedFastifyRequest,
+  ) {
+    return this.marketService.findById(id, isAdminRole(req?.user?.role));
   }
 
   @Patch(":id")
