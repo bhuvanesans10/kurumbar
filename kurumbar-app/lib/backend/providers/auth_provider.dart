@@ -14,22 +14,22 @@ class AuthProvider extends ChangeNotifier {
       _member = _createDefaultMember();
 
   static Map<String, dynamic> _createDefaultMember() => {
-    'id': 'KB-2026-8942',
-    'nameEn': 'K. Senthilkumar',
-    'nameTa': 'கே. செந்தில்குமார்',
-    'phone': '+91 98765 43210',
-    'kulam': 'வெள்ளி குலம் (Velli Kulam)',
-    'kuladeivam': 'வீரபத்திரசாமி தொட்டம்மாள் — பூச்சியூர் (கோவை)',
-    'district': 'ஈரோடு (Erode)',
-    'constituency': 'அந்தியூர் (Anthiyur)',
-    'bloodGroup': 'O+',
-    'dob': '12/10/1996',
+    'id': '',
+    'nameEn': '',
+    'nameTa': '',
+    'phone': '',
+    'kulam': '',
+    'kuladeivam': '',
+    'district': '',
+    'constituency': '',
+    'bloodGroup': '',
+    'dob': '',
     'avatarUrl': 'assets/images/member_avatar.png',
-    'status': 'APPROVED',
-    'isVerified': true,
-    'issuedDate': '24/11/2026',
-    'validUntil': 'வாழ்நாள் உறுப்பினர் (Lifetime)',
-    'address': '24, பாரதி தெரு, அந்தியூர் வட்டம், ஈரோடு மாவட்டம் - 638501',
+    'status': 'PENDING',
+    'isVerified': false,
+    'issuedDate': '',
+    'validUntil': '',
+    'address': '',
   };
 
   Map<String, dynamic> _member;
