@@ -321,7 +321,7 @@ class _MarketplacePageState extends State<MarketplacePage> {
                             ),
                           ),
                           onPressed: () {
-                            final phone = (product['sellerPhone'] ?? '').trim();
+                            final phone = (p['sellerPhone'] ?? '').toString().trim();
                             final displayPhone = phone.isNotEmpty
                                 ? (phone.startsWith('+') ? phone : '+91 $phone')
                                 : '+91 73053 47667';
