@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { SAMPLE_JOBS, TN_DISTRICTS_DATA } from "@/data/mockData";
 import { getPublicApiBaseUrl } from "@/lib/apiConfig";
+import { parseEncryptedResponse, secureApiFetch } from "@/lib/secureTransport";
 import {
   Briefcase,
   Clock,
@@ -104,9 +105,9 @@ export default function JobsSection({ lang }: JobsProps) {
     const fetchJobs = async () => {
       try {
         const apiUrl = getPublicApiBaseUrl();
-        const res = await fetch(`${apiUrl}/jobs?limit=50`);
+        const res = await secureApiFetch(`${apiUrl}/jobs?limit=50`);
         if (res.ok) {
-          const data = (await res.json()) as {
+          const data = await parseEncryptedResponse<{
             items?: Array<{
               id: string;
               titleTa: string;
@@ -121,7 +122,7 @@ export default function JobsSection({ lang }: JobsProps) {
               contactEmail?: string | null;
               description?: string | null;
             }>;
-          };
+          }>(res);
           if (data.items && Array.isArray(data.items) && data.items.length > 0) {
             const mapped: DisplayJobItem[] = data.items.map((j) => {
               const jt = (
@@ -146,8 +147,8 @@ export default function JobsSection({ lang }: JobsProps) {
             setJobs(mapped);
           }
         }
-      } catch (err) {
-        console.warn("Live API jobs fetch failed, using fallback:", err);
+      } catch {
+        // fallback to SAMPLE_JOBS
       }
     };
     void fetchJobs();
@@ -181,7 +182,7 @@ export default function JobsSection({ lang }: JobsProps) {
     setIsPosting(true);
     try {
       const apiUrl = getPublicApiBaseUrl();
-      const res = await fetch(`${apiUrl}/jobs`, {
+      const res = await secureApiFetch(`${apiUrl}/jobs`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -201,9 +202,9 @@ export default function JobsSection({ lang }: JobsProps) {
       });
 
       if (!res.ok) {
-        const errBody = (await res.json().catch(() => ({}))) as {
+        const errBody = await parseEncryptedResponse<{
           message?: string | string[];
-        };
+        }>(res).catch(() => ({} as { message?: string | string[] }));
         setPostError(
           Array.isArray(errBody.message)
             ? errBody.message.join(", ")
@@ -212,7 +213,7 @@ export default function JobsSection({ lang }: JobsProps) {
         return;
       }
 
-      const created = (await res.json()) as {
+      const created = await parseEncryptedResponse<{
         id: string;
         titleTa: string;
         titleEn: string;
@@ -225,7 +226,7 @@ export default function JobsSection({ lang }: JobsProps) {
         contactPhone?: string | null;
         contactEmail?: string | null;
         description?: string | null;
-      };
+      }>(res);
 
       const mapped: DisplayJobItem = {
         id: created.id,

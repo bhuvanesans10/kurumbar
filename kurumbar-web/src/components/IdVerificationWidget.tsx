@@ -4,6 +4,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import Image from "next/image";
 import jsQR from "jsqr";
 import { getPublicApiBaseUrl } from "@/lib/apiConfig";
+import { parseEncryptedResponse, secureApiFetch } from "@/lib/secureTransport";
 import {
   ShieldCheck,
   CheckCircle2,
@@ -111,10 +112,22 @@ export default function IdVerificationWidget({
 
       try {
         const apiUrl = getPublicApiBaseUrl();
-        const res = await fetch(`${apiUrl}/members/verify/${encodeURIComponent(clean)}`);
+        const res = await secureApiFetch(`${apiUrl}/members/verify/${encodeURIComponent(clean)}`);
 
         if (res.ok) {
-          const data = await res.json();
+          const data = await parseEncryptedResponse<{
+            id: string;
+            membershipId: string;
+            nameTa: string;
+            nameEn: string;
+            fatherName?: string;
+            district: string;
+            constituency?: string;
+            kulam: string;
+            status: string;
+            createdAt: string;
+            photoUrl?: string;
+          }>(res);
           setMemberResult({
             id: data.id,
             membershipId: data.membershipId,
@@ -157,8 +170,7 @@ export default function IdVerificationWidget({
         } else {
           throw new Error(`Server returned status ${res.status}`);
         }
-      } catch (err) {
-        console.warn("Verify API connection fallback:", err);
+      } catch {
         if (clean === "TN01M0000001" || clean === "TN04M0001042") {
           setMemberResult({
             membershipId: clean,
@@ -274,8 +286,7 @@ export default function IdVerificationWidget({
         await videoRef.current.play();
         animationFrameRef.current = requestAnimationFrame(() => tickRef.current());
       }
-    } catch (err: unknown) {
-      console.warn("Camera start failed:", err);
+    } catch {
       setScannerError(
         isTa
           ? "கேமராவை இயக்க முடியவில்லை. கேமரா அனுமதியை சரிபார்க்கவும் அல்லது புகைப்படத்தை பதிவேற்றி ஸ்கேன் செய்யவும்."

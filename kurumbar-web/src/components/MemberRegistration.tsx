@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { getPublicApiBaseUrl } from "@/lib/apiConfig";
+import { parseEncryptedResponse, secureApiFetch } from "@/lib/secureTransport";
 import {
   TN_DISTRICTS_DATA,
   KULAM_OPTIONS,
@@ -544,7 +545,7 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
 
     try {
       const apiUrl = getPublicApiBaseUrl();
-      const res = await fetch(`${apiUrl}/members`, {
+      const res = await secureApiFetch(`${apiUrl}/members`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -580,17 +581,17 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
       });
 
       if (res.ok) {
-        const data = (await res.json()) as {
+        const data = await parseEncryptedResponse<{
           id: string;
           membershipId: string;
           status: string;
-        };
+        }>(res);
         setServerMember(data);
         shouldAdvanceToCard = true;
       } else {
-        const errData = (await res.json().catch(() => ({}))) as {
+        const errData = await parseEncryptedResponse<{
           message?: string | string[];
-        };
+        }>(res).catch(() => ({} as { message?: string | string[] }));
         const rawMsg = Array.isArray(errData.message)
           ? errData.message.join(", ")
           : errData.message;
@@ -605,9 +606,8 @@ export default function MemberRegistration({ lang }: MemberRegistrationProps) {
                 : "Registration failed. Please verify your details and try again."),
         );
       }
-    } catch (err) {
+    } catch {
       // Backend server unreachable (e.g., standalone static preview): allow local preview with notice
-      console.warn("API server unreachable; showing local ID preview:", err);
       setServerMember(null);
       shouldAdvanceToCard = true;
     } finally {

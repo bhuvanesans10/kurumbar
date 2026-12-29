@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Image from "next/image";
 import { SAMPLE_NEWS } from "@/data/mockData";
 import { getPublicApiBaseUrl } from "@/lib/apiConfig";
+import { parseEncryptedResponse, secureApiFetch } from "@/lib/secureTransport";
 import {
   Bell,
   Calendar,
@@ -56,9 +57,9 @@ export default function NewsSection({ lang }: NewsProps) {
     const fetchNews = async () => {
       try {
         const apiUrl = getPublicApiBaseUrl();
-        const res = await fetch(`${apiUrl}/news?limit=50`);
+        const res = await secureApiFetch(`${apiUrl}/news?limit=50`);
         if (res.ok) {
-          const data = (await res.json()) as {
+          const data = await parseEncryptedResponse<{
             items?: Array<{
               id: string;
               titleTa: string;
@@ -72,7 +73,7 @@ export default function NewsSection({ lang }: NewsProps) {
               content?: string | null;
               imageUrl?: string | null;
             }>;
-          };
+          }>(res);
           if (data.items && Array.isArray(data.items) && data.items.length > 0) {
             const mapped: DisplayNewsItem[] = data.items.map((n) => {
               const cat = (
@@ -95,8 +96,8 @@ export default function NewsSection({ lang }: NewsProps) {
             setNews(mapped);
           }
         }
-      } catch (err) {
-        console.warn("Live API news fetch failed, using fallback:", err);
+      } catch {
+        // fallback to SAMPLE_NEWS
       }
     };
     void fetchNews();

@@ -5,6 +5,7 @@ import Image from "next/image";
 import { SAMPLE_MARKETPLACE, TN_DISTRICTS_DATA } from "@/data/mockData";
 import { fileToOptimizedDataUrl } from "@/lib/matrimonyBiodata";
 import { getPublicApiBaseUrl } from "@/lib/apiConfig";
+import { parseEncryptedResponse, secureApiFetch } from "@/lib/secureTransport";
 import {
   ShoppingBag,
   PhoneCall,
@@ -124,9 +125,9 @@ export default function MarketplaceSection({ lang }: MarketplaceProps) {
     const fetchMarket = async () => {
       try {
         const apiUrl = getPublicApiBaseUrl();
-        const res = await fetch(`${apiUrl}/market?limit=50`);
+        const res = await secureApiFetch(`${apiUrl}/market?limit=50`);
         if (res.ok) {
-          const data = (await res.json()) as {
+          const data = await parseEncryptedResponse<{
             items?: Array<{
               id: string;
               titleTa: string;
@@ -144,7 +145,7 @@ export default function MarketplaceSection({ lang }: MarketplaceProps) {
               status: string;
               isVerified: boolean;
             }>;
-          };
+          }>(res);
           if (data.items && Array.isArray(data.items) && data.items.length > 0) {
             const mapped: DisplayMarketItem[] = data.items.map((m) => {
               const cat = (
@@ -172,8 +173,8 @@ export default function MarketplaceSection({ lang }: MarketplaceProps) {
             setItems(mapped);
           }
         }
-      } catch (err) {
-        console.warn("Live API market fetch failed, using fallback:", err);
+      } catch {
+        // fallback to SAMPLE_MARKETPLACE
       }
     };
     void fetchMarket();
@@ -225,7 +226,7 @@ export default function MarketplaceSection({ lang }: MarketplaceProps) {
     setIsPosting(true);
     try {
       const apiUrl = getPublicApiBaseUrl();
-      const res = await fetch(`${apiUrl}/market`, {
+      const res = await secureApiFetch(`${apiUrl}/market`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -244,9 +245,9 @@ export default function MarketplaceSection({ lang }: MarketplaceProps) {
       });
 
       if (!res.ok) {
-        const errBody = (await res.json().catch(() => ({}))) as {
+        const errBody = await parseEncryptedResponse<{
           message?: string | string[];
-        };
+        }>(res).catch(() => ({} as { message?: string | string[] }));
         setPostError(
           Array.isArray(errBody.message)
             ? errBody.message.join(", ")
@@ -255,7 +256,7 @@ export default function MarketplaceSection({ lang }: MarketplaceProps) {
         return;
       }
 
-      const created = (await res.json()) as {
+      const created = await parseEncryptedResponse<{
         id: string;
         titleTa: string;
         titleEn: string;
@@ -269,7 +270,7 @@ export default function MarketplaceSection({ lang }: MarketplaceProps) {
         imageUrl?: string | null;
         descriptionTa?: string | null;
         isVerified: boolean;
-      };
+      }>(res);
 
       const newDisplay: DisplayMarketItem = {
         id: created.id,

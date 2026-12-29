@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { getPublicApiBaseUrl } from "@/lib/apiConfig";
+import { parseEncryptedResponse, secureApiFetch } from "@/lib/secureTransport";
 
 export interface SiteSettingsData {
   helplinePhone: string;
@@ -51,9 +52,9 @@ async function loadSiteSettings(): Promise<SiteSettingsData> {
   if (!inflightPromise) {
     inflightPromise = (async () => {
       try {
-        const res = await fetch(`${getPublicApiBaseUrl()}/site-settings`);
+        const res = await secureApiFetch(`${getPublicApiBaseUrl()}/site-settings`);
         if (res.ok) {
-          const data = (await res.json()) as Partial<SiteSettingsData>;
+          const data = await parseEncryptedResponse<Partial<SiteSettingsData>>(res);
           cachedSettings = { ...DEFAULT_SITE_SETTINGS, ...data };
           return cachedSettings;
         }

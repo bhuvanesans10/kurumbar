@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import { Camera, Image as ImageIcon, Sparkles } from "lucide-react";
 import { getPublicApiBaseUrl } from "@/lib/apiConfig";
+import { parseEncryptedResponse, secureApiFetch } from "@/lib/secureTransport";
 
 interface GalleryProps {
   lang: "ta" | "en";
@@ -51,14 +52,14 @@ export default function GallerySection({ lang }: GalleryProps) {
     let active = true;
     const fetchGallery = async () => {
       try {
-        const res = await fetch(`${getPublicApiBaseUrl()}/gallery`);
+        const res = await secureApiFetch(`${getPublicApiBaseUrl()}/gallery`);
         if (res.ok) {
-          const data = (await res.json()) as Array<{
+          const data = await parseEncryptedResponse<Array<{
             imageUrl: string;
             titleTa: string;
             titleEn?: string | null;
             category: string;
-          }>;
+          }>>(res);
           if (active && Array.isArray(data) && data.length > 0) {
             setPhotos(
               data.map((p) => ({

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { getPublicApiBaseUrl } from "@/lib/apiConfig";
+import { parseEncryptedResponse, secureApiFetch } from "@/lib/secureTransport";
 import {
   ChevronLeft,
   ChevronRight,
@@ -184,15 +185,15 @@ export default function ShopAdsSection({ lang }: ShopAdsSectionProps) {
     const fetchAds = async () => {
       try {
         const apiUrl = getPublicApiBaseUrl();
-        const res = await fetch(`${apiUrl}/ads`);
+        const res = await secureApiFetch(`${apiUrl}/ads`);
         if (res.ok) {
-          const data = (await res.json()) as ShopAdItem[];
+          const data = await parseEncryptedResponse<ShopAdItem[]>(res);
           if (Array.isArray(data)) {
             setAds(data);
           }
         }
-      } catch (err) {
-        console.warn("Failed to fetch shop advertisements:", err);
+      } catch {
+        // ignore network errors silently
       } finally {
         setLoaded(true);
       }

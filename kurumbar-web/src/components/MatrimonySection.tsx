@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { getPublicApiBaseUrl } from "@/lib/apiConfig";
+import { parseEncryptedResponse, secureApiFetch } from "@/lib/secureTransport";
 import {
   Briefcase,
   Calendar,
@@ -224,17 +225,17 @@ export default function MatrimonySection({ lang }: MatrimonyProps) {
     const fetchMatrimony = async () => {
       try {
         const apiUrl = getPublicApiBaseUrl();
-        const res = await fetch(`${apiUrl}/matrimony?limit=50`);
+        const res = await secureApiFetch(`${apiUrl}/matrimony?limit=50`);
         if (res.ok) {
-          const data = (await res.json()) as {
+          const data = await parseEncryptedResponse<{
             items?: MatrimonyBiodataProfile[];
-          };
+          }>(res);
           if (data.items && Array.isArray(data.items) && data.items.length > 0) {
             setProfiles(data.items);
           }
         }
-      } catch (err) {
-        console.warn("Live API matrimony fetch failed, using fallback:", err);
+      } catch {
+        // fallback to default profiles
       }
     };
     void fetchMatrimony();
@@ -249,18 +250,18 @@ export default function MatrimonySection({ lang }: MatrimonyProps) {
       setLoadingProfileDetail(true);
       try {
         const apiUrl = getPublicApiBaseUrl();
-        const res = await fetch(
+        const res = await secureApiFetch(
           `${apiUrl}/matrimony/${encodeURIComponent(profile.id)}`,
         );
         if (res.ok) {
-          const full = (await res.json()) as MatrimonyBiodataProfile;
+          const full = await parseEncryptedResponse<MatrimonyBiodataProfile>(res);
           setSelectedProfile(full);
           setProfiles((prev) =>
             prev.map((item) => (item.id === full.id ? full : item)),
           );
         }
-      } catch (err) {
-        console.warn("Unable to load full matrimony detail:", err);
+      } catch {
+        // keep summary profile
       } finally {
         setLoadingProfileDetail(false);
       }
@@ -281,11 +282,11 @@ export default function MatrimonySection({ lang }: MatrimonyProps) {
     setLookupLoading(true);
     try {
       const apiUrl = getPublicApiBaseUrl();
-      const res = await fetch(
+      const res = await secureApiFetch(
         `${apiUrl}/matrimony/lookup/${encodeURIComponent(cleaned)}`,
       );
       if (res.ok) {
-        const found = (await res.json()) as MatrimonyBiodataProfile;
+        const found = await parseEncryptedResponse<MatrimonyBiodataProfile>(res);
         setSelectedProfile(found);
         return;
       }
@@ -346,7 +347,7 @@ export default function MatrimonySection({ lang }: MatrimonyProps) {
 
       const todayFormatted = formatTamilShortDate(null);
       const apiUrl = getPublicApiBaseUrl();
-      const res = await fetch(
+      const res = await secureApiFetch(
         `${apiUrl}/matrimony/${encodeURIComponent(selectedProfile.id)}/horoscope`,
         {
           method: "PATCH",
@@ -361,9 +362,9 @@ export default function MatrimonySection({ lang }: MatrimonyProps) {
       );
 
       if (!res.ok) {
-        const errBody = (await res.json().catch(() => ({}))) as {
+        const errBody = await parseEncryptedResponse<{
           message?: string | string[];
-        };
+        }>(res).catch(() => ({} as { message?: string | string[] }));
         const msg = Array.isArray(errBody.message)
           ? errBody.message.join(", ")
           : errBody.message;
@@ -376,7 +377,7 @@ export default function MatrimonySection({ lang }: MatrimonyProps) {
         return;
       }
 
-      const updated = (await res.json()) as MatrimonyBiodataProfile;
+      const updated = await parseEncryptedResponse<MatrimonyBiodataProfile>(res);
       setSelectedProfile(updated);
       setProfiles((prev) =>
         prev.map((item) => (item.id === updated.id ? updated : item)),

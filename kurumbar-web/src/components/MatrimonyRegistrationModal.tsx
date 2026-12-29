@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { getPublicApiBaseUrl } from "@/lib/apiConfig";
+import { parseEncryptedResponse, secureApiFetch } from "@/lib/secureTransport";
 import {
   AlertCircle,
   ArrowLeft,
@@ -349,23 +350,23 @@ export default function MatrimonyRegistrationModal({
 
     try {
       const apiUrl = getPublicApiBaseUrl();
-      const res = await fetch(`${apiUrl}/matrimony`, {
+      const res = await secureApiFetch(`${apiUrl}/matrimony`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
 
       if (!res.ok) {
-        const errData = (await res.json().catch(() => ({}))) as {
+        const errData = await parseEncryptedResponse<{
           message?: string | string[];
-        };
+        }>(res).catch(() => ({} as { message?: string | string[] }));
         const msg = Array.isArray(errData.message)
           ? errData.message.join(", ")
           : errData.message;
         throw new Error(msg || "பதிவு செய்ய முடியவில்லை.");
       }
 
-      const saved = (await res.json()) as MatrimonyBiodataProfile;
+      const saved = await parseEncryptedResponse<MatrimonyBiodataProfile>(res);
       setCreatedProfile(saved);
       setServerSaved(true);
       onProfileCreated(saved);

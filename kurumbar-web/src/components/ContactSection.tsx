@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { TN_DISTRICTS_DATA } from "@/data/mockData";
 import { getPublicApiBaseUrl } from "@/lib/apiConfig";
+import { parseEncryptedResponse, secureApiFetch } from "@/lib/secureTransport";
 import { buildKurumbarWhatsAppUrl } from "@/components/FloatingWhatsAppButton";
 import { useSiteSettings } from "@/lib/siteSettings";
 
@@ -101,16 +102,16 @@ export default function ContactSection({ lang }: ContactProps) {
         message: contactData.message.trim(),
       };
       const apiUrl = getPublicApiBaseUrl();
-      const res = await fetch(`${apiUrl}/contact`, {
+      const res = await secureApiFetch(`${apiUrl}/contact`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
 
       if (!res.ok) {
-        const errBody = (await res.json().catch(() => ({}))) as {
+        const errBody = await parseEncryptedResponse<{
           message?: string | string[];
-        };
+        }>(res).catch(() => ({} as { message?: string | string[] }));
         const msg = Array.isArray(errBody.message)
           ? errBody.message.join(", ")
           : errBody.message;
@@ -123,7 +124,7 @@ export default function ContactSection({ lang }: ContactProps) {
         return;
       }
 
-      const data = (await res.json()) as { id?: string; emailSent?: boolean };
+      const data = await parseEncryptedResponse<{ id?: string; emailSent?: boolean }>(res);
       const savedId = data.id || "";
       const savedDetails = {
         id: savedId,
