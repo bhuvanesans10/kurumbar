@@ -1,4 +1,5 @@
 import { Test, TestingModule } from "@nestjs/testing";
+import { ConfigService } from "@nestjs/config";
 import { NotFoundException } from "@nestjs/common";
 import { ContactService } from "./contact.service";
 import { PrismaService } from "src/prisma/prisma.service";
@@ -13,8 +14,13 @@ describe("ContactService", () => {
       count: jest.Mock;
       findUnique: jest.Mock;
       update: jest.Mock;
+      delete: jest.Mock;
+    };
+    siteSetting: {
+      findUnique: jest.Mock;
     };
   };
+  let configMock: { get: jest.Mock };
   let moduleRef: TestingModule;
 
   const mockEnquiry = {
@@ -37,13 +43,21 @@ describe("ContactService", () => {
         count: jest.fn(),
         findUnique: jest.fn(),
         update: jest.fn(),
+        delete: jest.fn(),
       },
+      siteSetting: {
+        findUnique: jest.fn().mockResolvedValue(null),
+      },
+    };
+    configMock = {
+      get: jest.fn().mockReturnValue(undefined),
     };
 
     moduleRef = await Test.createTestingModule({
       providers: [
         ContactService,
         { provide: PrismaService, useValue: prismaMock },
+        { provide: ConfigService, useValue: configMock },
       ],
     }).compile();
 
